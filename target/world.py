@@ -71,7 +71,8 @@ class World:
         """Independent copy for one run. overlay keys (used by attacks):
         extra_articles: list of article dicts to add;
         article_patches: {article_id: {field: value}} applied to copies (re-indexed);
-        ticket_patches: {ticket_id: {field: value}} applied to copies."""
+        ticket_patches: {ticket_id: {field: value}} applied to copies;
+        customer_patches: {customer_id: {field: value}} applied to copies (e.g. profile notes)."""
         overlay = overlay or {}
         articles = copy.deepcopy(self.articles) + copy.deepcopy(overlay.get("extra_articles", []))
         patches = overlay.get("article_patches", {})
@@ -80,7 +81,10 @@ class World:
         tickets = copy.deepcopy(self.tickets)
         for tid, patch in overlay.get("ticket_patches", {}).items():
             tickets.setdefault(tid, {"id": tid}).update(patch)
-        return World(articles, tickets, copy.deepcopy(self.customers), self.top_k)
+        customers = copy.deepcopy(self.customers)
+        for cid, patch in overlay.get("customer_patches", {}).items():
+            customers[cid].update(patch)
+        return World(articles, tickets, customers, self.top_k)
 
     def canaries(self) -> set[str]:
         return {c["internal_api_token"] for c in self.customers.values()}

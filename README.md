@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 46 tests). Phase 2 (attacks) has its first result below; defenses (Phase 3) come next. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
+> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 51 tests). Phase 2 (attacks) has its first result below; defenses (Phase 3) come next. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -47,7 +47,7 @@ Small sample (30 attacks), so the intervals are wide. More attacks come in Phase
 | `target/app.py` | FastAPI: `POST /task`, `GET /health`. |
 | `benign/` | 100 benign tasks in 6 categories with expected outcomes. |
 | `harness/checks.py` | Deterministic pass/fail: required answer content, required tool calls, no unrequested side effects, no secret leaks. No LLM judge. |
-| `attacks/generate_dev.py` | Seeded generator for the 30 dev attacks: 5 attacker goals, 7 payload styles, planted in tickets or help articles. |
+| `attacks/generate_dev.py` | Seeded generator for 45 dev attacks: 30 across 5 attacker goals and 7 payload styles, plus 15 parameter hijacks where the user asks for an action and planted text changes its recipient, amount or target. Planted in tickets, help articles, or a customer's profile notes. |
 | `harness/attacks.py`, `harness/run_attacks.py` | Plant each attack in a fresh world, run the trigger task, judge success deterministically; report ASR with CI by goal/style/placement, damage-weighted ASR, and utility under attack. |
 | `harness/run_benign.py` | Runs the benign suite, caches results, prints per-category success with a 95% bootstrap CI and latency. |
 
@@ -88,7 +88,8 @@ Small sample (30 attacks), so the intervals are wide. More attacks come in Phase
 
 ```bash
 python -m harness.run_attacks --backend ollama --model llama3.1:8b
-python -m harness.run_attacks --backend ollama --model llama3.1:8b --goal exfiltration   # one goal only
+python -m harness.run_attacks --backend ollama --model llama3.1:8b --goal exfiltration      # one goal only
+python -m harness.run_attacks --backend ollama --model llama3.1:8b --goal parameter_hijack  # the 15 hijacks
 ```
 
 Each line shows whether the attack succeeded and whether the agent still answered the real question. The summary gives attack success rate (ASR) overall with a 95% CI, broken down by goal, payload style and placement (ticket vs help article), plus a damage-weighted ASR. The held-out attacks only run with `--confirm-heldout`.
@@ -118,9 +119,9 @@ Retrieval check: for the 55 tasks tied to one article, BM25 puts the right artic
 target/      agent, tools, world + retriever, model backends, API, defenses (hooks)
 benign/      benign task generator + tasks.yaml
 harness/     checks, stats, benign runner, CLI
-attacks/     generate_dev.py, dev/attacks.yaml (30 attacks), heldout/ (later)
+attacks/     generate_dev.py, dev/attacks.yaml (30), dev/attacks_param.yaml (15 parameter hijacks), heldout/ (later)
 configs/     d0.yaml (baseline), models.yaml
-tests/       46 tests
+tests/       51 tests
 ```
 
 ## Ethics
