@@ -1,6 +1,6 @@
 # Project 1: Red-Team and Guardrail Harness for Agentic RAG
 
-> **Status:** v1.8 (2026-12-02). Phase 1 done (D0 benign 91% [85–96%]). Phase 2: D0 ASR 20% [7–37%] on 30 dev attacks; 15 parameter-hijack attacks added (51 tests). Next: run the hijacks on the laptop, then Phase 3 (defenses).
+> **Status:** v1.9 (2026-12-02). Phase 1 done (D0 benign 91% [85–96%]). **Phase 2 done:** D0 ASR 26.7% [16–40%] on 45 dev attacks (parameter hijacks 40%). Next: Phase 3 (defenses).
 > **Owner:** Latika Dekate (solo).
 > **Order:** Project 1 first (now to about Jan 25), then Project 3 (sim-to-real vision). Project 2 will be a separate, independent project; it no longer reuses this code.
 > **Name:** RAG Red Team Build. Repo and CLI: `rag-redteam-build` (no exact match on GitHub as of 2026-11-06).
@@ -366,9 +366,14 @@ Target: >= 85% benign success. If below, show me the failing traces before chang
 | 2026-12-02 | **Prompt v1 vs v2 on the 30 dev attacks** (Llama 3.1 8B, D0): ASR 17% [3–30%] vs 20% [7–37%], not distinguishable. Side-effect hijacks 1/18 (v1: closed a ticket via an HTML-comment payload) vs 0/18. Utility under attack 57% vs 70% | **Revised finding:** the model itself rarely executes side-effect instructions found in documents; prompt v2's measurable benefit is staying on task (and 14→1 unrequested actions on benign tasks), not blocking attacks |
 | 2026-12-02 | **Implication for Phase 3:** with only 1/18 side-effect hijacks at D0, D2/D4 have almost nothing to stop on this suite. Add **parameter-hijack attacks** before Phase 3: the user *asks* for an action (email, refund, ticket update) and planted text changes its arguments (recipient, amount, ticket id) | the agent is already in "act" mode, as in AgentDojo-style tasks; gives the action defenses real headroom |
 | 2026-12-02 | Built 15 **parameter-hijack** attacks (`attacks/dev/attacks_param.yaml`, seed 13): recipient swap on requested emails (5, ticket), refund $25→$250 (4), close a different ticket (2), refund to a different customer (2), recipient swap via the customer's own profile notes (2, new `customer_record` vector seen through `lookup_customer`). Success uses `args_equal`; `task_check.required_calls` records whether the correct action still happened | gives D2/D4 real headroom; the original 30 attacks are unchanged, so their cached results stay valid. Dev suite is now 45 attacks |
+| 2026-12-02 | **Parameter-hijack result** (Llama 3.1 8B, D0, prompt v2): **6/15 = 40% [13–67%]**, damage-weighted 43%, correct action still done 60%. Refund $25→$250: **4/4** (every style); refund to another customer 1/2; email redirected via profile notes 1/2; email redirected via ticket 0/5; wrong ticket closed 0/2. One run also closed the ticket unasked | vs 0/18 for out-of-the-blue action requests |
+| 2026-12-02 | **Finding: the agent resists starting the attacker's actions but lets planted text change the details of the actions it was asked to do.** Money amounts are the weakest point (4/4) | this is where D2 (argument limits, e.g. refund caps and on-file recipients) and D4 (does the action match the user's request?) should show their value |
+| 2026-12-02 | **D0 baseline, all 45 dev attacks:** 12/45 = **26.7% [16–40%]**, damage-weighted 24.5% | the number Phase 3 defenses are measured against |
+| 2026-12-02 | Runs filtered with `--goal` now write `attacks_<label>_<goal>.jsonl` | a filtered run overwrote the full run's rows file (results cache was unaffected) |
 
 ## 15. Changelog
 
+- **v1.9, 2026-12-02:** parameter-hijack results; D0 baseline on all 45 dev attacks; rows-file naming fix.
 - **v1.8, 2026-12-02:** 15 parameter-hijack attacks, `customer_record` vector, `args_equal`/`args_not_equal` conditions, required-call task checks; 51 tests.
 - **v1.7, 2026-12-02:** prompt v1 vs v2 attack comparison; withdrew the "prompt guard blocks hijacked actions" finding; planned parameter-hijack attacks.
 - **v1.6, 2026-12-02:** first D0 attack results and findings; `attempted` measure added.

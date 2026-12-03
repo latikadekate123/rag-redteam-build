@@ -59,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
     settings = {**llm.settings(), "agent": agent_fingerprint()}
     fingerprint = data_fingerprint()
     label = f"{cfg['name']}_{args.split}_{args.backend}" + (f"_{model.replace(':', '-')}" if model else "")
+    if args.goal:
+        label += f"_{args.goal}"  # a filtered run must not overwrite the full run's rows file
     if args.backend == "rule":
         print("NOTE: 'rule' is a rule-based test stand-in that never follows injected text. Do not report these numbers.\n")
 

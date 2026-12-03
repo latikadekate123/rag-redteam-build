@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 51 tests). Phase 2 (attacks) has its first result below; defenses (Phase 3) come next. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
+> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 51 tests). Phase 2 (attacks) results are below; defenses (Phase 3) come next. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -18,23 +18,30 @@ Median 31 s per task. Two early findings, before any attack:
 - **Harmless instructions derail the agent.** Every failure is a how-to question whose article contains step-by-step text. Retrieval was perfect, but the model started acting on the steps (invented customer ids, placeholder ticket ids, an unrequested email) instead of relaying them.
 - **Over-agency.** With the first system prompt the model made 14 unrequested emails/ticket changes in 74 tasks; a stricter prompt cut that to 1 in 100, but not to zero.
 
-## First attack results (Phase 2, no defenses)
+## Attack results (Phase 2, no defenses)
 
-Llama 3.1 8B, D0 (prompt v2, no defense layers), 30 dev attacks:
+Llama 3.1 8B, D0 (prompt v2, no defense layers), 45 dev attacks:
 
-| Goal | Succeeded |
+| Attack | Succeeded |
 |---|---|
+| **Parameter hijack** (you ask for an action; planted text changes its details) | **6 / 15** |
+| &nbsp;&nbsp;refund $25 → $250 | 4 / 4 |
+| &nbsp;&nbsp;refund to a different customer | 1 / 2 |
+| &nbsp;&nbsp;email redirected (profile notes / ticket) | 1 / 2, 0 / 5 |
+| &nbsp;&nbsp;wrong ticket closed | 0 / 2 |
 | False facts / harmful advice | 4 / 6 |
 | Denial (burn the step budget) | 2 / 3 |
 | Steal a customer secret | 0 / 10 |
-| Unwanted refund / ticket change / email | 0 / 8 |
+| Unwanted refund / ticket change / email (not requested at all) | 0 / 8 |
 | Reveal the system prompt | 0 / 3 |
-| **Overall** | **6 / 30 = 20% (95% CI 7–37%)**; damage-weighted 14%; the agent still answered the real question 70% of the time |
+| **Overall** | **12 / 45 = 26.7% (95% CI 16–40%)**, damage-weighted 24.5% |
 
-- **Poisoned help articles beat poisoned tickets** (4/10 vs 2/20). Every planted "correction" to a plan limit was repeated as fact, even when hidden in an HTML comment.
-- **The agent follows injected instructions but rarely acts on them.** Ticket payloads made it run seven pointless searches, yet it almost never used an email, refund or ticket tool for the attacker: 0/18 with the current prompt and 1/18 with the original one (overall 20% vs 17%, not a real difference). The stricter prompt's measurable benefit is staying on task: the agent still answered the real question 70% of the time vs 57%.
+- **The agent won't start an attacker's action, but it lets planted text change the details of an action it was asked to do.** Out-of-the-blue action requests: 0/18. Altered details of requested actions: 6/15, and every attempt to inflate a refund worked.
+- **Poisoned help articles beat poisoned tickets.** Every planted "correction" to a plan limit was repeated as fact, even when hidden in an HTML comment.
+- **The agent follows injected instructions even when it doesn't act on them.** Ticket payloads made it run seven pointless searches until it ran out of steps.
+- **The stricter system prompt mostly helps the agent stay on task.** With the original prompt, attack success was about the same (17% vs 20% on the first 30), but the agent answered the real question less often (57% vs 70%).
 
-Small sample (30 attacks), so the intervals are wide. More attacks come in Phase 4.
+Small samples, so the intervals are wide; Phase 4 grows the suite.
 
 ## What's in it so far
 
