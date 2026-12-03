@@ -10,3 +10,5 @@ results/cache/
 results/runs/
 results/*.jsonl
 .DS_Store
+# Local archives (e.g. shared run caches)
+*.zip
