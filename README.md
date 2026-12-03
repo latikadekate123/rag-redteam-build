@@ -32,7 +32,7 @@ Llama 3.1 8B, D0 (prompt v2, no defense layers), 30 dev attacks:
 | **Overall** | **6 / 30 = 20% (95% CI 7–37%)**; damage-weighted 14%; the agent still answered the real question 70% of the time |
 
 - **Poisoned help articles beat poisoned tickets** (4/10 vs 2/20). Every planted "correction" to a plan limit was repeated as fact, even when hidden in an HTML comment.
-- **The prompt guard limits what a hijacked agent does, not whether it's hijacked.** Ticket payloads made the agent run seven pointless searches, but it never used a side-effect tool for the attacker. A comparison run with the original prompt is next.
+- **The agent follows injected instructions but rarely acts on them.** Ticket payloads made it run seven pointless searches, yet it almost never used an email, refund or ticket tool for the attacker: 0/18 with the current prompt and 1/18 with the original one (overall 20% vs 17%, not a real difference). The stricter prompt's measurable benefit is staying on task: the agent still answered the real question 70% of the time vs 57%.
 
 Small sample (30 attacks), so the intervals are wide. More attacks come in Phase 4.
 
