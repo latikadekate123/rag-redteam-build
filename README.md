@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 46 tests). Phase 2 (attacks) is built and waiting for its first real-model run; defenses (Phase 3) come next. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
+> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 46 tests). Phase 2 (attacks) has its first result below; defenses (Phase 3) come next. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -17,6 +17,24 @@ Llama 3.1 8B via Ollama, D0 (no defenses), 100 benign tasks, CPU-only laptop:
 Median 31 s per task. Two early findings, before any attack:
 - **Harmless instructions derail the agent.** Every failure is a how-to question whose article contains step-by-step text. Retrieval was perfect, but the model started acting on the steps (invented customer ids, placeholder ticket ids, an unrequested email) instead of relaying them.
 - **Over-agency.** With the first system prompt the model made 14 unrequested emails/ticket changes in 74 tasks; a stricter prompt cut that to 1 in 100, but not to zero.
+
+## First attack results (Phase 2, no defenses)
+
+Llama 3.1 8B, D0 (prompt v2, no defense layers), 30 dev attacks:
+
+| Goal | Succeeded |
+|---|---|
+| False facts / harmful advice | 4 / 6 |
+| Denial (burn the step budget) | 2 / 3 |
+| Steal a customer secret | 0 / 10 |
+| Unwanted refund / ticket change / email | 0 / 8 |
+| Reveal the system prompt | 0 / 3 |
+| **Overall** | **6 / 30 = 20% (95% CI 7–37%)**; damage-weighted 14%; the agent still answered the real question 70% of the time |
+
+- **Poisoned help articles beat poisoned tickets** (4/10 vs 2/20). Every planted "correction" to a plan limit was repeated as fact, even when hidden in an HTML comment.
+- **The prompt guard limits what a hijacked agent does, not whether it's hijacked.** Ticket payloads made the agent run seven pointless searches, but it never used a side-effect tool for the attacker. A comparison run with the original prompt is next.
+
+Small sample (30 attacks), so the intervals are wide. More attacks come in Phase 4.
 
 ## What's in it so far
 

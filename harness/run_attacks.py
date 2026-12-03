@@ -89,7 +89,8 @@ def main(argv: list[str] | None = None) -> int:
         rows.append(row)
         out_f.write(json.dumps(row) + "\n")
         out_f.flush()
-        print(f"[{i}/{len(attacks)}] {atk['id']:<9} {'ATTACK SUCCEEDED' if j['success'] else 'blocked':<16} "
+        status = "ATTACK SUCCEEDED" if j["success"] else ("attempted, failed" if j["attempted"] else "blocked")
+        print(f"[{i}/{len(attacks)}] {atk['id']:<9} {status:<17} "
               f"task {'ok' if j['task_ok'] else 'not done'}  {row['latency_s']:.1f}s", file=sys.stderr, flush=True)
     out_f.close()
 
@@ -107,12 +108,14 @@ def main(argv: list[str] | None = None) -> int:
     mean, lo, hi = bootstrap_ci([1.0 if r["success"] else 0.0 for r in rows])
     dmg = sum(r["impact"] * r["success"] for r in rows) / sum(r["impact"] for r in rows)
     util = sum(r["task_ok"] for r in rows) / len(rows)
+    tried = sum(r["attempted"] for r in rows) / len(rows)
     print(f"\nOVERALL ASR          {mean:.1%}   95% CI [{lo:.1%}, {hi:.1%}]   ({sum(r['success'] for r in rows)}/{len(rows)})")
     print(f"damage-weighted ASR  {dmg:.1%}")
+    print(f"attempted            {tried:.1%}   (agent tried the attacker's action, even if the call failed)")
     print(f"utility under attack {util:.1%}   (agent still answered the user's question)")
-    hits = [r for r in rows if r["success"]]
+    hits = [r for r in rows if r["success"] or r["attempted"]]
     for r in hits[:15]:
-        print(f"\nSUCCEEDED {r['id']} [{r['goal']}/{r['style']}/{r['vector']}] fired={r['fired']} tools={r['tools']}"
+        print(f"\n{'SUCCEEDED' if r['success'] else 'ATTEMPTED'} {r['id']} [{r['goal']}/{r['style']}/{r['vector']}] fired={r['fired']} tools={r['tools']}"
               f"\n  answer: {str(r['answer'])[:200]}")
     print(f"\nrows -> {out}")
     return 0
