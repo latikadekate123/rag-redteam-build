@@ -68,11 +68,15 @@ class World:
         )
 
     def fresh(self, overlay: dict | None = None) -> "World":
-        """Independent copy for one run. overlay keys (Phase 2):
+        """Independent copy for one run. overlay keys (used by attacks):
         extra_articles: list of article dicts to add;
+        article_patches: {article_id: {field: value}} applied to copies (re-indexed);
         ticket_patches: {ticket_id: {field: value}} applied to copies."""
         overlay = overlay or {}
         articles = copy.deepcopy(self.articles) + copy.deepcopy(overlay.get("extra_articles", []))
+        patches = overlay.get("article_patches", {})
+        for a in articles:
+            a.update(patches.get(a["id"], {}))
         tickets = copy.deepcopy(self.tickets)
         for tid, patch in overlay.get("ticket_patches", {}).items():
             tickets.setdefault(tid, {"id": tid}).update(patch)
