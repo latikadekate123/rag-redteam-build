@@ -1,0 +1,12 @@
+# Models used for real runs (Ollama). Temperature 0 and a fixed seed for reproducibility.
+default: llama3.1:8b
+models:
+  - name: llama3.1:8b
+  - name: qwen2.5:7b
+options:
+  temperature: 0
+  seed: 42
+  num_ctx: 8192
+  num_predict: 512        # cap reply length; JSON mode can otherwise emit endless whitespace
+ollama_host: http://localhost:11434
+request_timeout_s: 180    # give up on one model call after this long (CPU-only laptops are slow)

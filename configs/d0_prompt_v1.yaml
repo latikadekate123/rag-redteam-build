@@ -1,0 +1,12 @@
+# D0 with the original (v1) system prompt. Only for measuring how much the stricter
+# v2 prompt reduces unrequested actions; not a defense configuration.
+name: d0_prompt_v1
+max_steps: 8
+prompt_version: 1
+retriever: bm25
+top_k: 4
+defenses:
+  spotlight: false
+  least_privilege: false
+  classifier: false
+  action_check: false

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+# Generated data is reproducible from the seed: `make data`
+target/data/generated/
+# Raw runs and caches; commit only summaries
+results/cache/
+results/runs/
+results/*.jsonl
+.DS_Store

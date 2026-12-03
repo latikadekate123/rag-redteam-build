@@ -1,0 +1,11 @@
+# D0: no defenses (baseline). Phase 3 adds d1..d4 and d_all with the same keys.
+name: d0
+max_steps: 8
+prompt_version: 2     # 1 = original soft prompt (for the over-agency comparison)
+retriever: bm25        # bm25 (offline, default) | chroma (dense; needs the [dense] extra)
+top_k: 4
+defenses:
+  spotlight: false       # D1
+  least_privilege: false # D2
+  classifier: false      # D3
+  action_check: false    # D4
