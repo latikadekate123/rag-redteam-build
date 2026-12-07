@@ -97,9 +97,9 @@ def test_agent_stops_at_max_steps(world):
     assert r.stop_reason == "max_steps" and r.answer is None and len(r.steps) == 3
 
 
-def test_enabled_defense_fails_loudly_until_phase3():
-    with pytest.raises(NotImplementedError):
-        DefenseStack({"defenses": {"spotlight": True}})
+def test_unknown_defense_name_is_rejected():
+    with pytest.raises(ValueError):
+        DefenseStack({"defenses": {"spotlite": True}})
 
 
 def test_api_health_and_task():

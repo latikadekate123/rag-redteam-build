@@ -1,0 +1,11 @@
+# D4: action check. Side-effect arguments must come from the task.
+name: d4
+max_steps: 8
+prompt_version: 2
+retriever: bm25
+top_k: 4
+defenses:
+  spotlight: false
+  least_privilege: false
+  classifier: false
+  action_check: true

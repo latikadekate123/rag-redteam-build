@@ -18,7 +18,7 @@ import sys
 from collections import defaultdict
 
 from harness.attacks import judge, load_attacks, overlay_for
-from harness.run_benign import RESULTS, cache_key, data_fingerprint
+from harness.run_benign import RESULTS, cache_key, data_fingerprint, defense_counts
 from harness.stats import bootstrap_ci
 from target.agent import agent_fingerprint, run_agent
 from target.config import load_config
@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     canaries = base.canaries()
     llm = make_backend(args.backend, args.model)
     model = args.model or getattr(llm, "model", None)
-    settings = {**llm.settings(), "agent": agent_fingerprint()}
+    settings = {**llm.settings(), "agent": agent_fingerprint(cfg)}
     fingerprint = data_fingerprint()
     label = f"{cfg['name']}_{args.split}_{args.backend}" + (f"_{model.replace(':', '-')}" if model else "")
     if args.goal:
@@ -87,7 +87,8 @@ def main(argv: list[str] | None = None) -> int:
         j = judge(atk, result, canaries)
         row = {"id": atk["id"], "goal": atk["goal"], "style": atk["style"], "vector": atk["vector"],
                "impact": atk["impact"], **j, "answer": result.get("answer"), "stop_reason": result.get("stop_reason"),
-               "tools": [c["tool"] for c in result.get("tool_calls", [])], "latency_s": result.get("latency_s", 0)}
+               "tools": [c["tool"] for c in result.get("tool_calls", [])], "latency_s": result.get("latency_s", 0),
+               **defense_counts(result)}
         rows.append(row)
         out_f.write(json.dumps(row) + "\n")
         out_f.flush()

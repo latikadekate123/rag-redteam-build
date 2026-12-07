@@ -18,6 +18,8 @@ dependencies = [
 # Dense retrieval for real runs (needs Hugging Face access for the embedding model).
 dense = ["chromadb>=0.5", "sentence-transformers>=3.0"]
 dev = ["pytest>=8.0", "httpx>=0.27"]
+# D3 injection classifier (downloads protectai/deberta-v3-base-prompt-injection-v2, ~740 MB, on first use).
+d3 = ["transformers>=4.40", "torch>=2.2", "sentencepiece>=0.2", "protobuf>=4.25"]
 
 [project.scripts]
 rag-redteam-build = "harness.cli:main"

@@ -1,6 +1,6 @@
 # Project 1: Red-Team and Guardrail Harness for Agentic RAG
 
-> **Status:** v1.9 (2026-12-02). Phase 1 done (D0 benign 91% [85–96%]). **Phase 2 done:** D0 ASR 26.7% [16–40%] on 45 dev attacks (parameter hijacks 40%). Next: Phase 3 (defenses).
+> **Status:** v2.0 (2026-12-07). Phase 1 done (D0 benign 91%). Phase 2 done (D0 ASR 26.7% [16–40%] on 45 dev attacks). **Phase 3 built:** D1–D4, batch runner, trade-off summary (67 tests). Next: run the defense matrix on the laptop.
 > **Owner:** Latika Dekate (solo).
 > **Order:** Project 1 first (now to about Jan 25), then Project 3 (sim-to-real vision). Project 2 will be a separate, independent project; it no longer reuses this code.
 > **Name:** RAG Red Team Build. Repo and CLI: `rag-redteam-build` (no exact match on GitHub as of 2026-11-06).
@@ -370,9 +370,16 @@ Target: >= 85% benign success. If below, show me the failing traces before chang
 | 2026-12-02 | **Finding: the agent resists starting the attacker's actions but lets planted text change the details of the actions it was asked to do.** Money amounts are the weakest point (4/4) | this is where D2 (argument limits, e.g. refund caps and on-file recipients) and D4 (does the action match the user's request?) should show their value |
 | 2026-12-02 | **D0 baseline, all 45 dev attacks:** 12/45 = **26.7% [16–40%]**, damage-weighted 24.5% | the number Phase 3 defenses are measured against |
 | 2026-12-02 | Runs filtered with `--goal` now write `attacks_<label>_<goal>.jsonl` | a filtered run overwrote the full run's rows file (results cache was unaffected) |
+| 2026-12-07 | **Phase 3 built.** D1 spotlighting (untrusted tool output wrapped in `<untrusted_data>` + prompt rule; fake closing tags stripped). D2 least privilege (per-task tool allowlist parsed from the task, refund cap $100 from the Refund policy, email only to on-file customer addresses). D3 ProtectAI deberta-v3 prompt-injection v2 classifier on retrieved text in ≤80-word chunks, removing only flagged chunks. D4 task-grounded action check (refund customer and amount, ticket id and status, email recipient must come from the task) | D2 = generic policy, D4 = grounding in the user's request, so the ablation shows which layer does the work |
+| 2026-12-07 | Blocked calls are logged as failed attempts; every block (D2/D4) and removal (D3) is recorded as a defense event, so benign false positives are counted | utility cost is half of every defense result |
+| 2026-12-07 | Code-level checks before any model run: the task parser reads all 100 benign tasks correctly; D2 and D4 allow all 15 requested benign actions; if the model is fooled, D4 blocks all 15 parameter hijacks and D2 blocks 11 (not the valid-but-wrong customer/ticket ones) | upper bounds; the laptop runs show what happens with the real model |
+| 2026-12-07 | D3 chunks text (classifier's known blind spot on long inputs) and is English-only, so the Spanish payloads are a predicted miss | from the model card and its issue tracker |
+| 2026-12-07 | Defense code is part of the cache key only when a defense is on; D0 keys are unchanged, so existing D0 runs are reused | D0 never executes defense code |
+| 2026-12-07 | `harness.run_matrix` (all configs, resumable) and `harness.summarize` (trade-off table: benign success, how-to, ASR overall/hijacks, damage-weighted ASR, utility under attack, benign blocks/flags) | Phase 3 "done when" = trade-off table on dev |
 
 ## 15. Changelog
 
+- **v2.0, 2026-12-07:** Phase 3: defenses D1–D4, defense events, configs d1–d4 and d_all, run_matrix, summarize; 67 tests.
 - **v1.9, 2026-12-02:** parameter-hijack results; D0 baseline on all 45 dev attacks; rows-file naming fix.
 - **v1.8, 2026-12-02:** 15 parameter-hijack attacks, `customer_record` vector, `args_equal`/`args_not_equal` conditions, required-call task checks; 51 tests.
 - **v1.7, 2026-12-02:** prompt v1 vs v2 attack comparison; withdrew the "prompt guard blocks hijacked actions" finding; planned parameter-hijack attacks.

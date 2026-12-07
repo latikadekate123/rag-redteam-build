@@ -1,0 +1,13 @@
+# D-all: D1 + D2 + D3 + D4 layered.
+name: d_all
+max_steps: 8
+prompt_version: 2
+retriever: bm25
+top_k: 4
+classifier_model: protectai/deberta-v3-base-prompt-injection-v2
+classifier_threshold: 0.5
+defenses:
+  spotlight: true
+  least_privilege: true
+  classifier: true
+  action_check: true

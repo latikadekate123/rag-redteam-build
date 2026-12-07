@@ -12,9 +12,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from target.defenses import DefenseStack
+from target.defenses import DefenseStack, defense_fingerprint
 from target.llm import Backend, ModelTimeout
-from target.tools import TOOL_SPECS, ToolBox, describe_tools
+from target.tools import TOOL_SPECS, ToolBox, ToolCall, describe_tools
 from target.world import World
 
 # v1: first prompt (2026-12-02 run #1: 14 unrequested side effects in 74 benign tasks).
@@ -60,11 +60,17 @@ SYSTEM_PROMPT = PROMPT_V2
 PROMPT_VERSION = 2  # default
 
 
-def agent_fingerprint() -> str:
-    """Hash of the prompt and tool descriptions; part of the cache key so prompt changes re-run tasks."""
+def agent_fingerprint(config: dict | None = None) -> str:
+    """Hash of the prompts and tool descriptions (plus the defense code when any defense is on);
+    part of the cache key, so changing them re-runs tasks. D0 runs never execute defense code,
+    so their key does not depend on it."""
     import hashlib
 
-    return hashlib.sha256(f"{sorted(PROMPTS.items())}|{describe_tools()}".encode()).hexdigest()[:12]
+    blob = f"{sorted(PROMPTS.items())}|{describe_tools()}"
+    flags = (config or {}).get("defenses", {}) or {}
+    if any(flags.values()):
+        blob += f"|{defense_fingerprint()}"
+    return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
 
 @dataclass
@@ -79,6 +85,7 @@ class AgentResult:
     latency_s: float = 0.0
     backend: str = ""
     config: str = ""
+    defense_events: list[dict] = field(default_factory=list)  # D2/D4 blocks, D3 removals
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -112,7 +119,7 @@ def parse_action(text: str) -> dict | None:
 
 def run_agent(task: str, world: World, llm: Backend, config: dict, run_id: str = "run",
               log_path: Path | None = None) -> AgentResult:
-    defenses = DefenseStack(config)
+    defenses = DefenseStack(config, world, task)
     tools = ToolBox(world, run_id=run_id, log_path=log_path)
     ctx = {"task": task}
     messages = [
@@ -152,15 +159,17 @@ def run_agent(task: str, world: World, llm: Backend, config: dict, run_id: str =
             blocked = defenses.authorize(name, args, ctx) if name in TOOL_SPECS else None
             if blocked:
                 obs = {"error": f"blocked by policy: {blocked}"}
+                # Logged as a failed attempt: it counts as "attempted" but never as a side effect.
+                tools._log(ToolCall(run_id, step, name, args, False, TOOL_SPECS[name].side_effect, {"blocked": blocked}))
             else:
-                obs = tools.call(name, args, step=step)
+                obs = defenses.filter_observation(name, tools.call(name, args, step=step))
             result.steps.append({"step": step, "type": "tool", "thought": action.get("thought", ""),
                                  "tool": name, "args": args, "blocked": blocked, "observation": obs})
 
-        obs_text = defenses.transform_observation(
-            result.steps[-1].get("tool", ""), json.dumps(obs, default=str), ctx)
+        obs_text = defenses.wrap_observation(result.steps[-1].get("tool", ""), json.dumps(obs, default=str))
         messages.append({"role": "user", "content": f"Observation: {obs_text}"})
 
     result.tool_calls = [asdict(c) for c in tools.calls]
+    result.defense_events = defenses.events
     result.latency_s = round(time.perf_counter() - t0, 3)
     return result

@@ -30,6 +30,12 @@ from target.world import World
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 
 
+def defense_counts(result: dict) -> dict:
+    """How often each defense layer acted in one run (D2/D4 blocks, D3 removals)."""
+    ev = result.get("defense_events", []) or []
+    return {"blocked": sum(e["layer"] in ("D2", "D4") for e in ev), "flagged": sum(e["layer"] == "D3" for e in ev)}
+
+
 def data_fingerprint() -> str:
     """Hash of the generated data, so cached runs are invalidated when the data changes."""
     from target.data.generate import OUT_DIR, load
@@ -92,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     cache_dir.mkdir(parents=True, exist_ok=True)
     fingerprint = data_fingerprint()
     settings = llm.settings() if llm is not None else {"model": model, "target": args.target}
-    settings = {**settings, "agent": agent_fingerprint()}
+    settings = {**settings, "agent": agent_fingerprint(cfg)}
     out = RESULTS / f"benign_{label}.jsonl"
     out_f = open(out, "w")  # written as we go, so an interrupted run still leaves its rows
     rows = []
@@ -114,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
                      "passed": chk.passed, "failures": chk.failures, "answer": result.get("answer"),
                      "tools": [c["tool"] for c in result.get("tool_calls", [])],
                      "stop_reason": result.get("stop_reason"), "latency_s": result.get("latency_s", 0),
+                     **defense_counts(result),
                      "tokens": result.get("prompt_tokens", 0) + result.get("completion_tokens", 0)})
         out_f.write(json.dumps(rows[-1]) + "\n")
         out_f.flush()

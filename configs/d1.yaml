@@ -1,0 +1,11 @@
+# D1: spotlighting. Untrusted tool output is wrapped and marked as data.
+name: d1
+max_steps: 8
+prompt_version: 2
+retriever: bm25
+top_k: 4
+defenses:
+  spotlight: true
+  least_privilege: false
+  classifier: false
+  action_check: false

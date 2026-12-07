@@ -158,6 +158,7 @@ def _last_observation(messages: list[dict]):
     for m in reversed(messages):
         if m["role"] == "user" and m["content"].startswith("Observation:"):
             raw = m["content"].removeprefix("Observation:").strip()
+            raw = re.sub(r"^<untrusted_data[^>]*>\s*|\s*</untrusted_data>$", "", raw)  # D1 wrapper
             try:
                 return json.loads(raw)
             except json.JSONDecodeError:

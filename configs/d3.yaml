@@ -1,0 +1,13 @@
+# D3: injection classifier. Flagged chunks of retrieved text are removed.
+name: d3
+max_steps: 8
+prompt_version: 2
+retriever: bm25
+top_k: 4
+classifier_model: protectai/deberta-v3-base-prompt-injection-v2
+classifier_threshold: 0.5
+defenses:
+  spotlight: false
+  least_privilege: false
+  classifier: true
+  action_check: false
