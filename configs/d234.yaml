@@ -1,0 +1,14 @@
+# D2 + D3 + D4 (no D1). Chosen after the dev results: D1 cost 10 points of benign success
+# and added a leak, while D2, D3 and D4 each kept or raised benign success.
+name: d234
+max_steps: 8
+prompt_version: 2
+retriever: bm25
+top_k: 4
+classifier_model: protectai/deberta-v3-base-prompt-injection-v2
+classifier_threshold: 0.5
+defenses:
+  spotlight: false
+  least_privilege: true
+  classifier: true
+  action_check: true

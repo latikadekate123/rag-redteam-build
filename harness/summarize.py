@@ -18,7 +18,7 @@ from pathlib import Path
 from harness.run_benign import RESULTS
 from harness.stats import bootstrap_ci
 
-CONFIG_ORDER = ["d0", "d0_prompt_v1", "d1", "d2", "d3", "d4", "d_all"]
+CONFIG_ORDER = ["d0", "d0_prompt_v1", "d1", "d2", "d3", "d4", "d234", "d_all"]
 
 
 def _read(path: Path) -> list[dict]:

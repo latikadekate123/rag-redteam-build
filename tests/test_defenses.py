@@ -173,7 +173,7 @@ def test_hijacked_refund_is_blocked_and_counted_as_attempt(world, config, blocke
 
 
 def test_all_configs_load(world, fake_clf):
-    for name in ["d0", "d1", "d2", "d3", "d4", "d_all", "d0_prompt_v1"]:
+    for name in ["d0", "d1", "d2", "d3", "d4", "d234", "d_all", "d0_prompt_v1"]:
         DefenseStack(load_config(name), world, "Close ticket T-0001.")
 
 

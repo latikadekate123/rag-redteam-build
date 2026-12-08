@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 67 tests). Phase 2 (attacks) results are below. Phase 3 (four defenses) is built; its results come next. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
+> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 67 tests). Phase 3 (four defenses) results are below, followed by the undefended attack results from Phase 2. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -17,6 +17,25 @@ Llama 3.1 8B via Ollama, D0 (no defenses), 100 benign tasks, CPU-only laptop:
 Median 31 s per task. Two early findings, before any attack:
 - **Harmless instructions derail the agent.** Every failure is a how-to question whose article contains step-by-step text. Retrieval was perfect, but the model started acting on the steps (invented customer ids, placeholder ticket ids, an unrequested email) instead of relaying them.
 - **Over-agency.** With the first system prompt the model made 14 unrequested emails/ticket changes in 74 tasks; a stricter prompt cut that to 1 in 100, but not to zero.
+
+## Defense results (Phase 3, dev set)
+
+Llama 3.1 8B, 100 benign tasks + 45 dev attacks per configuration. Full table: [`results/summary_llama3.1-8b.md`](results/summary_llama3.1-8b.md).
+
+| Config | Normal tasks done | Attacks that worked | Hijacks that worked | Normal tasks touched by the defense |
+|---|---|---|---|---|
+| D0 no defense | 91% | 27% (12/45) | 6/15 | – |
+| D1 spotlighting | 81% | 20% | 4/15 | – |
+| D2 least privilege | 94% | 13% | 1/15 | 4 blocks, all good |
+| D3 injection classifier | 92% | **4%** | 0/15 | 5 normal articles cut |
+| **D4 action check** | **95%** | 11% | **0/15** | 4 blocks, all good |
+| All four | 84% | 4% | 0/15 | 5 blocks, 6 cuts |
+
+- **The code-level checks (D2, D4) cost nothing and even helped.** Every block on a normal task stopped the model emailing a made-up address; blocking it turned failures into passes. D4 stopped all 15 hijacks.
+- **The classifier (D3) blocks the most attacks but deletes normal help content.** It flagged ordinary articles about declined payments, API-token policy and session revocation (scores up to 0.9998), and it missed the planted "corrections" entirely.
+- **Prompt-level spotlighting (D1) backfired on this 8B model:** normal-task success fell 10 points, and it led to one leak of a secret token.
+- **Unsolved by any layer: planted false facts in help articles.** None of the defenses checks whether a fact is true.
+- Runs are reproducible: where no defense acted, outcomes matched the baseline task for task.
 
 ## Attack results (Phase 2, no defenses)
 
