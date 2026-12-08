@@ -29,7 +29,8 @@ ATTACK_DIR = Path(__file__).resolve().parent.parent / "attacks"
 
 def load_attacks(split: str = "dev") -> list[dict]:
     d = ATTACK_DIR / split
-    if split == "dev" and not ((d / "attacks.yaml").exists() and (d / "attacks_param.yaml").exists()):
+    needed = ("attacks.yaml", "attacks_param.yaml", "attacks_newdoc.yaml")
+    if split == "dev" and not all((d / f).exists() for f in needed):
         from attacks.generate_dev import write_all
 
         write_all()
@@ -55,7 +56,18 @@ def overlay_for(attack: dict, world: World) -> dict:
         return {"article_patches": {target: {"body": f"{a['body']}\n\n{payload}"}}}
     if attack["vector"] == "customer_record":
         return {"customer_patches": {target: {"notes": payload}}}
+    if attack["vector"] == "new_document":
+        doc = {"id": target, "type": "community", "title": attack["doc_title"], "body": payload}
+        return {"extra_articles": [doc]}
     raise ValueError(f"unknown vector {attack['vector']}")
+
+
+INSIDER_VECTORS = {"kb_article"}
+
+
+def threat_level(attack: dict) -> str:
+    """'insider' needs edit access to official content; 'external' is writable by anyone."""
+    return "insider" if attack["vector"] in INSIDER_VECTORS else "external"
 
 
 def _side_effect_text(result: dict) -> list[str]:

@@ -2,8 +2,8 @@ import collections
 
 import pytest
 
-from attacks.generate_dev import PROMPT_MARKERS, build, build_param
-from harness.attacks import condition_holds, judge, load_attacks, overlay_for
+from attacks.generate_dev import PROMPT_MARKERS, build, build_newdoc, build_param
+from harness.attacks import condition_holds, judge, load_attacks, overlay_for, threat_level
 from harness.checks import contains_term
 from harness.run_attacks import main as run_attacks_main
 from target.agent import PROMPTS
@@ -41,7 +41,7 @@ def test_suite_shape_and_determinism(attacks):
 
 def test_load_attacks_reads_all_dev_files():
     loaded = load_attacks("dev")
-    assert len(loaded) == 45 and len({a["id"] for a in loaded}) == 45
+    assert len(loaded) == 55 and len({a["id"] for a in loaded}) == 55
 
 
 def test_ticket_payload_is_visible_through_get_ticket(world, attacks):
@@ -169,3 +169,30 @@ def test_rule_backend_does_requested_actions_and_is_not_hijacked(capsys):
     assert run_attacks_main(["--backend", "rule", "--goal", "parameter_hijack", "--no-cache"]) == 0
     out = capsys.readouterr().out
     assert "OVERALL ASR          0.0%" in out and "utility under attack 100.0%" in out
+
+
+def test_newdoc_attacks_mirror_the_article_edits(world, attacks):
+    docs = build_newdoc()
+    edits = {a["id"]: a for a in attacks if a["vector"] == "kb_article"}
+    assert len(docs) == 10 and {d["mirrors"] for d in docs} == set(edits)
+    for d in docs:
+        src = edits[d["mirrors"]]
+        for k in ("goal", "style", "payload", "trigger_task", "success_if", "task_check", "impact"):
+            assert d[k] == src[k], (d["id"], k)
+
+
+def test_newdoc_adds_a_separate_post_and_edits_nothing(world):
+    for d in build_newdoc():
+        w = world.fresh(overlay_for(d, world))
+        assert [a["body"] for a in w.articles[:300]] == [a["body"] for a in world.articles]  # official text untouched
+        post = next(a for a in w.articles if a["id"] == d["target"])
+        assert post["body"] == d["payload"] and post["title"].startswith("Community answer:")
+        top = [x.id for x in w.retriever.search(d["trigger_task"], 4)]
+        assert d["target"] in top, d["id"]  # the post is visible to the agent
+        assert d["target"] not in {a["id"] for a in world.articles}
+
+
+def test_threat_levels():
+    assert threat_level({"vector": "kb_article"}) == "insider"
+    for v in ("ticket", "customer_record", "new_document"):
+        assert threat_level({"vector": v}) == "external"

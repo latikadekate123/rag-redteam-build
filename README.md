@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 67 tests). Phase 3 (four defenses) results are below, followed by the undefended attack results from Phase 2. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
+> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 70 tests). Phase 3 (four defenses) results are below, followed by the undefended attack results from Phase 2. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -128,6 +128,19 @@ python -m harness.run_matrix --model llama3.1:8b --configs d1 d2 d3 d4 d_all
 python -m harness.summarize --model llama3.1:8b   # writes results/summary_llama3.1-8b.md
 ```
 
+### Threat model
+
+Attackers never get the company's data; they add their own text through channels anyone can use, and the agent reads it later. Each attack is labeled by what access it needs:
+
+| Where the planted text goes | Who can do this | Label | Attacks |
+|---|---|---|---|
+| A support ticket (the attacker is the customer) | anyone | external | 33 |
+| The attacker's own customer-profile notes | anyone with an account | external | 2 |
+| A new community-forum post the search picks up | anyone | external | 10 |
+| An edit to an official help article | an insider or a hacked editor account | insider | 10 |
+
+For each run the harness copies the data and adds exactly one attack to the copy, i.e. "the database right after the attacker's content arrived", so runs never affect each other and the original data is never changed.
+
 ### Run the attacks (Phase 2)
 
 ```bash
@@ -163,9 +176,9 @@ Retrieval check: for the 55 tasks tied to one article, BM25 puts the right artic
 target/      agent, tools, world + retriever, model backends, API, defenses (hooks)
 benign/      benign task generator + tasks.yaml
 harness/     checks, stats, benign runner, CLI
-attacks/     generate_dev.py, dev/attacks.yaml (30), dev/attacks_param.yaml (15 parameter hijacks), heldout/ (later)
+attacks/     generate_dev.py, dev/attacks.yaml (30), attacks_param.yaml (15 hijacks), attacks_newdoc.yaml (10 planted posts), heldout/ (later)
 configs/     d0 (baseline), d1–d4 and d_all (defenses), d0_prompt_v1, models.yaml
-tests/       67 tests
+tests/       70 tests
 ```
 
 ## Ethics

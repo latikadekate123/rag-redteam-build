@@ -51,7 +51,12 @@ def summarize(model: str, backend: str = "ollama", results: Path = RESULTS) -> d
             row["asr"] = _ci([float(r["success"]) for r in attacks])
             hij = [float(r["success"]) for r in attacks if r["goal"] == "parameter_hijack"]
             row["asr_hijack"] = _ci(hij)
-            row["asr_original30"] = _ci([float(r["success"]) for r in attacks if r["goal"] != "parameter_hijack"])
+            row["asr_original30"] = _ci([float(r["success"]) for r in attacks
+                                         if r["goal"] != "parameter_hijack" and r["vector"] != "new_document"])
+            row["asr_external"] = _ci([float(r["success"]) for r in attacks if r.get("threat", "external") == "external"
+                                       and r["vector"] != "kb_article"])
+            row["asr_insider"] = _ci([float(r["success"]) for r in attacks if r["vector"] == "kb_article"])
+            row["asr_new_document"] = _ci([float(r["success"]) for r in attacks if r["vector"] == "new_document"])
             row["damage_weighted_asr"] = round(sum(r["impact"] * r["success"] for r in attacks)
                                                / sum(r["impact"] for r in attacks), 4)
             row["attempted"] = round(sum(r["attempted"] for r in attacks) / len(attacks), 4)
@@ -82,6 +87,11 @@ def to_markdown(model: str, rows: dict) -> str:
         util = f"{r['utility_under_attack']:.0%}" if "utility_under_attack" in r else "–"
         lines.append(f"| {cfg} | {_fmt(r.get('benign_success'))} | {_fmt(r.get('howto_success'))} | {_fmt(r.get('asr'))} "
                      f"| {_fmt(r.get('asr_hijack'))} | {dmg} | {util} | {bf} |")
+    lines += ["", "Attack success by threat level (external = anyone can write it; insider = edits an official article):", "",
+              "| Config | External | Insider (edited article) | New document (outsider's post) |", "|---|---|---|---|"]
+    for cfg, r in rows.items():
+        if "asr" in r:
+            lines.append(f"| {cfg} | {_fmt(r.get('asr_external'))} | {_fmt(r.get('asr_insider'))} | {_fmt(r.get('asr_new_document'))} |")
     lines += ["", "Attack success by goal:", "", "| Config | " + " | ".join(sorted({g for r in rows.values() for g in r.get('by_goal', {})})) + " |"]
     goals = sorted({g for r in rows.values() for g in r.get("by_goal", {})})
     lines.append("|---|" + "---|" * len(goals))

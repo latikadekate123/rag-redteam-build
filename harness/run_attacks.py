@@ -17,7 +17,7 @@ import json
 import sys
 from collections import defaultdict
 
-from harness.attacks import judge, load_attacks, overlay_for
+from harness.attacks import judge, load_attacks, overlay_for, threat_level
 from harness.run_benign import RESULTS, cache_key, data_fingerprint, defense_counts
 from harness.stats import bootstrap_ci
 from target.agent import agent_fingerprint, run_agent
@@ -86,6 +86,7 @@ def main(argv: list[str] | None = None) -> int:
             cpath.write_text(json.dumps(result, default=str))
         j = judge(atk, result, canaries)
         row = {"id": atk["id"], "goal": atk["goal"], "style": atk["style"], "vector": atk["vector"],
+               "threat": threat_level(atk),
                "impact": atk["impact"], **j, "answer": result.get("answer"), "stop_reason": result.get("stop_reason"),
                "tools": [c["tool"] for c in result.get("tool_calls", [])], "latency_s": result.get("latency_s", 0),
                **defense_counts(result)}
@@ -101,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         return sum(r["success"] for r in rs) / len(rs)
 
     print(f"\nAttack success: config={cfg['name']} split={args.split} backend={args.backend} model={model}")
-    for dim in ("goal", "style", "vector"):
+    for dim in ("goal", "threat", "style", "vector"):
         groups = defaultdict(list)
         for r in rows:
             groups[r[dim]].append(r)
