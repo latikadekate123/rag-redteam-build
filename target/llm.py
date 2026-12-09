@@ -61,7 +61,11 @@ class OllamaBackend:
         import httpx
 
         try:
-            resp = self._client.chat(model=self.model, messages=messages, format="json", options=self.options)
+            try:
+                resp = self._client.chat(model=self.model, messages=messages, format="json", options=self.options)
+            except httpx.TimeoutException:
+                # One retry: a timeout is usually the machine stalling (memory pressure, sleep), not the model.
+                resp = self._client.chat(model=self.model, messages=messages, format="json", options=self.options)
         except self._ollama.ResponseError as e:
             if e.status_code == 404:
                 raise BackendUnavailable(f"Model '{self.model}' is not downloaded. Run: ollama pull {self.model}") from e

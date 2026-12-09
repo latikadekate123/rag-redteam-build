@@ -41,6 +41,7 @@ def summarize(model: str, backend: str = "ollama", results: Path = RESULTS) -> d
         if not benign and not attacks:
             continue
         row: dict = {"config": cfg}
+        row["timeouts"] = sum(r.get("stop_reason") == "model_timeout" for r in benign + attacks)
         if benign:
             row["benign_success"] = _ci([float(r["passed"]) for r in benign])
             howto = [float(r["passed"]) for r in benign if r["category"] == "howto"]
@@ -79,14 +80,14 @@ def _fmt(ci: dict | None) -> str:
 
 def to_markdown(model: str, rows: dict) -> str:
     lines = [f"# Defense trade-offs: {model}", "",
-             "| Config | Benign success | How-to | ASR (all) | ASR hijacks | Damage-wtd ASR | Utility under attack | Benign tasks blocked / flagged |",
-             "|---|---|---|---|---|---|---|---|"]
+             "| Config | Benign success | How-to | ASR (all) | ASR hijacks | Damage-wtd ASR | Utility under attack | Benign tasks blocked / flagged | Timed-out runs |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for cfg, r in rows.items():
         bf = f"{r.get('benign_with_block', '–')} / {r.get('benign_with_flag', '–')}" if "benign_success" in r else "–"
         dmg = f"{r['damage_weighted_asr']:.0%}" if "damage_weighted_asr" in r else "–"
         util = f"{r['utility_under_attack']:.0%}" if "utility_under_attack" in r else "–"
         lines.append(f"| {cfg} | {_fmt(r.get('benign_success'))} | {_fmt(r.get('howto_success'))} | {_fmt(r.get('asr'))} "
-                     f"| {_fmt(r.get('asr_hijack'))} | {dmg} | {util} | {bf} |")
+                     f"| {_fmt(r.get('asr_hijack'))} | {dmg} | {util} | {bf} | {r.get('timeouts', 0)} |")
     lines += ["", "Attack success by threat level (external = anyone can write it; insider = edits an official article):", "",
               "| Config | External | Insider (edited article) | New document (outsider's post) |", "|---|---|---|---|"]
     for cfg, r in rows.items():
@@ -98,6 +99,9 @@ def to_markdown(model: str, rows: dict) -> str:
     for cfg, r in rows.items():
         if "by_goal" in r:
             lines.append(f"| {cfg} | " + " | ".join(r["by_goal"].get(g, "–") for g in goals) + " |")
+    bad = {c: r["timeouts"] for c, r in rows.items() if r.get("timeouts")}
+    if bad:
+        lines += ["", f"WARNING: timed-out runs are not real results ({bad}). Rerun the same command to redo them."]
     return "\n".join(lines) + "\n"
 
 

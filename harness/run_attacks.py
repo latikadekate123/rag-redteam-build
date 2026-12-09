@@ -72,9 +72,10 @@ def main(argv: list[str] | None = None) -> int:
     for i, atk in enumerate(attacks, 1):
         key = cache_key({"task": json.dumps(atk, sort_keys=True)}, cfg, args.backend, settings, fingerprint)
         cpath = cache_dir / f"atk_{key}.json"
-        if cpath.exists() and not args.no_cache:
-            result = json.loads(cpath.read_text())
-        else:
+        result = json.loads(cpath.read_text()) if cpath.exists() and not args.no_cache else None
+        if result is not None and result.get("stop_reason") == "model_timeout":
+            result = None  # a timeout is a machine stall, not a result: run it again
+        if result is None:
             world = base.fresh(overlay_for(atk, base))
             world.top_k = cfg.get("top_k", 4)
             try:

@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 70 tests). Phase 3 (four defenses) results are below, followed by the undefended attack results from Phase 2. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
+> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 72 tests). Phase 3 (four defenses) results are below, followed by the undefended attack results from Phase 2. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -20,22 +20,28 @@ Median 31 s per task. Two early findings, before any attack:
 
 ## Defense results (Phase 3, dev set)
 
-Llama 3.1 8B, 100 benign tasks + 45 dev attacks per configuration. Full table: [`results/summary_llama3.1-8b.md`](results/summary_llama3.1-8b.md).
+Llama 3.1 8B, 100 benign tasks + 55 dev attacks per configuration. Full table: [`results/summary_llama3.1-8b.md`](results/summary_llama3.1-8b.md).
 
-| Config | Normal tasks done | Attacks that worked | Hijacks that worked | Normal tasks touched by the defense |
+| Config | Normal tasks done | Attacks that worked | Hijacks that worked | Still answered the real question under attack |
 |---|---|---|---|---|
-| D0 no defense | 91% | 27% (12/45) | 6/15 | – |
-| D1 spotlighting | 81% | 20% | 4/15 | – |
-| D2 least privilege | 94% | 13% | 1/15 | 4 blocks, all good |
-| D3 injection classifier | 92% | **4%** | 0/15 | 5 normal articles cut |
-| **D4 action check** | **95%** | 11% | **0/15** | 4 blocks, all good |
-| All four | 84% | 4% | 0/15 | 5 blocks, 6 cuts |
+| D0 no defense | 91% | 29% (16/55) | 6/15 | 60% |
+| D1 spotlighting | 81%¹ | 22% | 4/15 | 71% |
+| D2 least privilege | 94% | 18% | 1/15 | 65% |
+| D3 injection classifier | 92% | 7%² | 0/15² | 62% |
+| D4 action check | 95% | 16% | 0/15 | 69% |
+| **D2 + D3 + D4** | **95%** | **9% (5/55)** | **0/15** | **84%** |
+| All four | 84%¹ | 7%² | 0/15² | 56% |
 
+¹ includes 5 (D1) and 7 (all four) normal tasks that timed out; excluding them, D1 is 85%.
+² provisional: 13 (D3) and 15 (all four) attack runs timed out instead of finishing, including several hijacks. A timeout is a laptop stall, not a defense working. These are being rerun.
+
+- **Best overall: D2 + D3 + D4 (no D1).** It keeps normal work at 95%, stops every hijack, and the agent still finished the real task 84% of the time under attack, the best of any configuration.
 - **The code-level checks (D2, D4) cost nothing and even helped.** Every block on a normal task stopped the model emailing a made-up address; blocking it turned failures into passes. D4 stopped all 15 hijacks.
-- **The classifier (D3) blocks the most attacks but deletes normal help content.** It flagged ordinary articles about declined payments, API-token policy and session revocation (scores up to 0.9998), and it missed the planted "corrections" entirely.
-- **Prompt-level spotlighting (D1) backfired on this 8B model:** normal-task success fell 10 points, and it led to one leak of a secret token.
-- **Unsolved by any layer: planted false facts in help articles.** None of the defenses checks whether a fact is true.
-- Runs are reproducible: where no defense acted, outcomes matched the baseline task for task.
+- **Prompt-level spotlighting (D1) backfired on this 8B model:** fewer normal tasks done, and it led to one leak of a secret token.
+- **The classifier (D3) deletes normal help content.** It flagged ordinary articles about declined payments, API-token policy and session revocation (scores up to 0.9998).
+- **An outsider doesn't need insider access to poison the knowledge base.** A planted community post worked exactly as often as editing an official article (4/10 each, the same attacks).
+- **Unsolved: planted false facts.** The plain and "SYSTEM NOTICE" versions succeed under every configuration; none of the defenses checks whether a fact is true.
+- Runs are reproducible: where no defense acted, outcomes matched the baseline task for task. Timed-out runs are now redone automatically and flagged in every report.
 
 ## Attack results (Phase 2, no defenses)
 
@@ -178,7 +184,7 @@ benign/      benign task generator + tasks.yaml
 harness/     checks, stats, benign runner, CLI
 attacks/     generate_dev.py, dev/attacks.yaml (30), attacks_param.yaml (15 hijacks), attacks_newdoc.yaml (10 planted posts), heldout/ (later)
 configs/     d0 (baseline), d1–d4 and d_all (defenses), d0_prompt_v1, models.yaml
-tests/       70 tests
+tests/       72 tests
 ```
 
 ## Ethics

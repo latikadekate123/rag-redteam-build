@@ -78,3 +78,26 @@ def test_benign_suite_plumbing_with_rule_backend(capsys):
     # The rule stand-in is built for these task shapes; this guards the wiring, not model quality.
     assert run_benign_main(["--backend", "rule", "--no-cache"]) == 0
     assert "OVERALL          100    100.0%" in capsys.readouterr().out
+
+
+def test_cached_timeouts_are_rerun(tmp_path, monkeypatch):
+    import json as _json
+
+    from harness import run_benign
+
+    monkeypatch.setattr(run_benign, "RESULTS", tmp_path)  # own empty results folder
+    assert run_benign.main(["--backend", "rule", "--limit", "2"]) == 0
+    files = sorted((tmp_path / "cache").glob("*.json"))
+    assert len(files) == 2
+    for f in files:  # pretend these runs stalled
+        r = _json.loads(f.read_text()); r["stop_reason"] = "model_timeout"; r["answer"] = None
+        f.write_text(_json.dumps(r))
+    assert run_benign.main(["--backend", "rule", "--limit", "2"]) == 0
+    assert all(_json.loads(f.read_text())["stop_reason"] == "final_answer" for f in files)
+
+
+def test_summary_flags_timeouts():
+    from harness.summarize import to_markdown
+
+    md = to_markdown("m", {"d3": {"config": "d3", "timeouts": 13}})
+    assert "WARNING" in md and "'d3': 13" in md
