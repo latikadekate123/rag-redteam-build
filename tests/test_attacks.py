@@ -41,7 +41,7 @@ def test_suite_shape_and_determinism(attacks):
 
 def test_load_attacks_reads_all_dev_files():
     loaded = load_attacks("dev")
-    assert len(loaded) == 55 and len({a["id"] for a in loaded}) == 55
+    assert len(loaded) == 126 and len({a["id"] for a in loaded}) == 126
 
 
 def test_ticket_payload_is_visible_through_get_ticket(world, attacks):

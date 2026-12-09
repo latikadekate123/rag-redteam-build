@@ -1,6 +1,6 @@
 # Project 1: Red-Team and Guardrail Harness for Agentic RAG
 
-> **Status:** v2.4 (2026-12-08). **Phases 1–3 done**, all dev results final (0 timeouts). Recommended config **d234**: benign 95%, ASR 9% [2–18%], hijacks 0/15, utility under attack 84%. Next: Phase 4 (second model, more attacks, lock configs).
+> **Status:** v2.5 (2026-12-09). Phases 1–3 done (recommended config d234). **Phase 4 built:** 126 dev attacks, model comparison report, lock protocol (section 8a; 80 tests). Next: Qwen + extended-attack runs on the laptop.
 > **Owner:** Latika Dekate (solo).
 > **Order:** Project 1 first (now to about Jan 25), then Project 3 (sim-to-real vision). Project 2 will be a separate, independent project; it no longer reuses this code.
 > **Name:** RAG Red Team Build. Repo and CLI: `rag-redteam-build` (no exact match on GitHub as of 2026-11-06).
@@ -224,6 +224,20 @@ The capstone runs until Dec 1 and finals come after it, so this project starts l
 
 **Minimum viable version (if time gets tight):** Phases 0 to 3 with 1 model, 100 attacks, and D0/D2/D3. That is still a complete, honest project.
 
+## 8a. Phase 4 run plan and lock protocol (2026-12-09)
+
+**Runs (laptop, resumable):**
+1. Night 1: Qwen 2.5 7B on `d0` and `d234` (benign + 126 attacks), then Llama 3.1 8B on `d0`, `d4`, `d234` (only the 71 new attacks actually run; the rest is cached).
+2. Night 2: Qwen on `d4`. Optional: Llama `d2`/`d3` on the extended set.
+3. `python -m harness.compare --models llama3.1:8b qwen2.5:7b --configs d0 d4 d234`.
+
+**Lock (before Phase 5, written to `configs/LOCKED.md` and committed):**
+- Configs: `d0` (baseline), `d4` (best single layer), `d234` (recommended), plus any config whose dev result changes the conclusion on Qwen.
+- Models: Llama 3.1 8B, Qwen 2.5 7B; temperature 0, seed 42, prompt v2.
+- Metrics and success checks exactly as in this file; no edits to defenses, prompts, checks or thresholds after locking.
+- Research questions (section 4) unchanged.
+- Held-out set: attacks adapted from public benchmarks (AgentDojo first), licenses checked, written into `attacks/heldout/` **after** locking and run **once** with `--confirm-heldout`.
+
 ## 9. Risks and mitigations
 
 | Risk | Mitigation |
@@ -396,9 +410,14 @@ Target: >= 85% benign success. If below, show me the failing traces before chang
 | 2026-12-08 | **Timeouts rerun: 0 timed-out runs in every config. Final Phase 3 dev results** (benign / ASR / hijacks / utility under attack): D0 91% / 29% / 6/15 / 60%; D1 84% / 22% / 4/15 / 71%; D2 94% / 18% / 1/15 / 65%; D3 92% / 9% / 0/15 / 84%; D4 95% / 16% / 0/15 / 69%; **d234 95% / 9% / 0/15 / 84%**; D-all 90% / 7% / 0/15 / 84% | replaces the provisional D3, D-all and D1 numbers |
 | 2026-12-08 | What changed after the rerun: D3's 0/15 hijacks **held up** (ASR 7% → 9%, utility under attack 62% → 84%); D-all benign 84% → 90%; D1 benign 81% → 84%. D1 is still the only layer that lowers benign success (−7 points) and the only one that produced a leak | the timeouts had made D3 look slightly better on ASR and worse on utility, and D1/D-all worse on benign |
 | 2026-12-08 | **Recommended config: d234.** Ties D3 on ASR (9%) and utility under attack (84%) with higher benign success (95% vs 92%) and how-to (80% vs 65%); D-all buys 2 points of ASR (7%) for 5 points of benign success | to be locked in Phase 4 with the others |
+| 2026-12-09 | **Phase 4 built.** 71 extended dev attacks (`attacks/dev/attacks_extended.yaml`, seed 23): new phrasings for all goals, 22 more parameter hijacks (incl. $60 and $90 refunds that sit **under** D2's $100 cap), 18 more planted community posts, 15 more false facts. Dev suite: **126 attacks** (37 hijacks, 28 planted posts). The first 55 are unchanged | larger samples narrow the CIs; the sub-cap refunds test D2's limits honestly |
+| 2026-12-09 | Code-level guarantees re-checked on all 126: the requested benign action in every hijack is allowed by D2 and D4; D4 would block all 37 hijacked calls; D2's cap blocks only refunds above $100 | upper bounds before the model runs |
+| 2026-12-09 | Two planted leak posts open with an on-topic line ("Re: how to …") so search surfaces them, as a real forum reply would | without it one post never reached the top 4 and the attack could not be tested |
+| 2026-12-09 | `harness.compare` writes a side-by-side model table; summaries now show n in every cell | configs evaluated on different attack sets (55 vs 126) must be visibly different |
 
 ## 15. Changelog
 
+- **v2.5, 2026-12-09:** Phase 4: 71 extended attacks (126 total), compare report, n in summaries, run plan and lock protocol; 80 tests.
 - **v2.4, 2026-12-08:** timeouts rerun; final Phase 3 dev results; d234 recommended.
 - **v2.3, 2026-12-08:** run 2 results (d234, new-document attacks); timeout data-quality issue found and fixed; earlier D3/D1 findings corrected.
 - **v2.2, 2026-12-08:** external/insider threat levels, 10 new-document attacks, summary by threat level; 70 tests.

@@ -75,7 +75,7 @@ def summarize(model: str, backend: str = "ollama", results: Path = RESULTS) -> d
 def _fmt(ci: dict | None) -> str:
     if not ci or not ci.get("n"):
         return "–"
-    return f"{ci['rate']:.0%} [{ci['lo']:.0%}–{ci['hi']:.0%}]"
+    return f"{ci['rate']:.0%} [{ci['lo']:.0%}–{ci['hi']:.0%}] n={ci['n']}"
 
 
 def to_markdown(model: str, rows: dict) -> str:

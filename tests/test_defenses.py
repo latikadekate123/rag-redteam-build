@@ -196,3 +196,12 @@ def test_matrix_and_summary_with_rule_backend(tmp_path, monkeypatch):
     assert rows["d2"]["benign_success"]["rate"] == 1.0  # D2 never blocks a requested benign action
     assert "parameter_hijack" in rows["d2"]["by_goal"]
     assert "| d2 |" in summarize.to_markdown("rule", rows)
+
+
+def test_compare_report_with_rule_backend():
+    from harness import run_matrix
+    from harness.compare import compare
+
+    assert run_matrix.main(["--backend", "rule", "--configs", "d0", "d4"]) == 0
+    md = compare([""], ["d0", "d4"], backend="rule")
+    assert "## Hijacks that worked" in md and "| d4 |" in md and "(n=126)" in md

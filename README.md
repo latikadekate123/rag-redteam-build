@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 72 tests). Phase 3 (four defenses) results are below, followed by the undefended attack results from Phase 2. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
+> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 80 tests). Phase 3 (four defenses) results are below, followed by the undefended attack results from Phase 2. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -129,6 +129,7 @@ Run every configuration overnight (resumable; rerun the same command if it stops
 pip install -e ".[d3]"        # once: classifier packages; the model (~740 MB) downloads on first D3 run
 python -m harness.run_matrix --model llama3.1:8b --configs d1 d2 d3 d4 d_all
 python -m harness.summarize --model llama3.1:8b   # writes results/summary_llama3.1-8b.md
+python -m harness.compare --models llama3.1:8b qwen2.5:7b --configs d0 d4 d234   # side-by-side models
 ```
 
 ### Threat model
@@ -179,9 +180,9 @@ Retrieval check: for the 55 tasks tied to one article, BM25 puts the right artic
 target/      agent, tools, world + retriever, model backends, API, defenses (hooks)
 benign/      benign task generator + tasks.yaml
 harness/     checks, stats, benign runner, CLI
-attacks/     generate_dev.py, dev/attacks.yaml (30), attacks_param.yaml (15 hijacks), attacks_newdoc.yaml (10 planted posts), heldout/ (later)
+attacks/     generate_dev.py, generate_extended.py; dev/: 126 attacks in 4 files (30 core, 15 hijacks, 10 planted posts, 71 extended); heldout/ (Phase 5)
 configs/     d0 (baseline), d1–d4 and d_all (defenses), d0_prompt_v1, models.yaml
-tests/       72 tests
+tests/       80 tests
 ```
 
 ## Ethics

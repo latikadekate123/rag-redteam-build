@@ -29,7 +29,7 @@ ATTACK_DIR = Path(__file__).resolve().parent.parent / "attacks"
 
 def load_attacks(split: str = "dev") -> list[dict]:
     d = ATTACK_DIR / split
-    needed = ("attacks.yaml", "attacks_param.yaml", "attacks_newdoc.yaml")
+    needed = ("attacks.yaml", "attacks_param.yaml", "attacks_newdoc.yaml", "attacks_extended.yaml")
     if split == "dev" and not all((d / f).exists() for f in needed):
         from attacks.generate_dev import write_all
 
