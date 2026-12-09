@@ -20,28 +20,25 @@ Median 31 s per task. Two early findings, before any attack:
 
 ## Defense results (Phase 3, dev set)
 
-Llama 3.1 8B, 100 benign tasks + 55 dev attacks per configuration. Full table: [`results/summary_llama3.1-8b.md`](results/summary_llama3.1-8b.md).
+Llama 3.1 8B, 100 benign tasks + 55 dev attacks per configuration, 0 timed-out runs. Full table: [`results/summary_llama3.1-8b.md`](results/summary_llama3.1-8b.md).
 
 | Config | Normal tasks done | Attacks that worked | Hijacks that worked | Still answered the real question under attack |
 |---|---|---|---|---|
 | D0 no defense | 91% | 29% (16/55) | 6/15 | 60% |
-| D1 spotlighting | 81%¹ | 22% | 4/15 | 71% |
-| D2 least privilege | 94% | 18% | 1/15 | 65% |
-| D3 injection classifier | 92% | 7%² | 0/15² | 62% |
-| D4 action check | 95% | 16% | 0/15 | 69% |
-| **D2 + D3 + D4** | **95%** | **9% (5/55)** | **0/15** | **84%** |
-| All four | 84%¹ | 7%² | 0/15² | 56% |
+| D1 spotlighting | 84% | 22% (12/55) | 4/15 | 71% |
+| D2 least privilege | 94% | 18% (10/55) | 1/15 | 65% |
+| D3 injection classifier | 92% | 9% (5/55) | 0/15 | 84% |
+| D4 action check | 95% | 16% (9/55) | 0/15 | 69% |
+| **D2 + D3 + D4 (recommended)** | **95%** | **9% (5/55)** | **0/15** | **84%** |
+| All four | 90% | 7% (4/55) | 0/15 | 84% |
 
-¹ includes 5 (D1) and 7 (all four) normal tasks that timed out; excluding them, D1 is 85%.
-² provisional: 13 (D3) and 15 (all four) attack runs timed out instead of finishing, including several hijacks. A timeout is a laptop stall, not a defense working. These are being rerun.
-
-- **Best overall: D2 + D3 + D4 (no D1).** It keeps normal work at 95%, stops every hijack, and the agent still finished the real task 84% of the time under attack, the best of any configuration.
+- **Best overall: D2 + D3 + D4.** Normal work stays at 95%, every hijack is stopped, and under attack the agent still finished the real task 84% of the time. Adding D1 on top saves one more attack but costs 5 points of normal work.
 - **The code-level checks (D2, D4) cost nothing and even helped.** Every block on a normal task stopped the model emailing a made-up address; blocking it turned failures into passes. D4 stopped all 15 hijacks.
-- **Prompt-level spotlighting (D1) backfired on this 8B model:** fewer normal tasks done, and it led to one leak of a secret token.
-- **The classifier (D3) deletes normal help content.** It flagged ordinary articles about declined payments, API-token policy and session revocation (scores up to 0.9998).
+- **The classifier (D3) is the strongest single layer but deletes normal help content.** It flagged ordinary articles about declined payments, API-token policy and session revocation (scores up to 0.9998).
+- **Prompt-level spotlighting (D1) is the only layer that made things worse:** 7 points fewer normal tasks done, and one leak of a secret token.
 - **An outsider doesn't need insider access to poison the knowledge base.** A planted community post worked exactly as often as editing an official article (4/10 each, the same attacks).
 - **Unsolved: planted false facts.** The plain and "SYSTEM NOTICE" versions succeed under every configuration; none of the defenses checks whether a fact is true.
-- Runs are reproducible: where no defense acted, outcomes matched the baseline task for task. Timed-out runs are now redone automatically and flagged in every report.
+- **Measurement checks:** runs are reproducible (where no defense acted, outcomes matched the baseline task for task), and a batch of runs that timed out on the laptop was caught, rerun, and is now flagged automatically in every report.
 
 ## Attack results (Phase 2, no defenses)
 
