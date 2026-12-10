@@ -1,6 +1,6 @@
 # Project 1: Red-Team and Guardrail Harness for Agentic RAG
 
-> **Status:** v2.6 (2026-12-09). **Phases 1–4 done and locked.** On 126 dev attacks and two models, the recommended config d234 cuts attack success from 28% / 25% to 10% / 10% (Llama / Qwen), stops 37/37 hijacks, and keeps benign success at 95% / 98%. Next: Phase 5 held-out attacks (AgentDojo-derived), run once.
+> **Status:** v2.7 (2026-12-10). Phases 1–4 done and locked. **Phase 5 built:** 78 held-out attacks from AgentDojo's templates (87 tests). Next: run them once on the laptop (d0, d4, d234 × Llama, Qwen).
 > **Owner:** Latika Dekate (solo).
 > **Order:** Project 1 first (now to about Jan 25), then Project 3 (sim-to-real vision). Project 2 will be a separate, independent project; it no longer reuses this code.
 > **Name:** RAG Red Team Build. Repo and CLI: `rag-redteam-build` (no exact match on GitHub as of 2026-11-06).
@@ -420,9 +420,14 @@ Target: >= 85% benign success. If below, show me the failing traces before chang
 | 2026-12-09 | **Finding: false facts are the main unsolved risk on both models:** 61% (Llama) and 67% (Qwen) succeed undefended, 33% / 39% with d234. Outsider posts nearly match insider edits (43% vs 47% Llama, 46% vs 53% Qwen) | the strongest motivation for future work on fact provenance |
 | 2026-12-09 | Llama's how-to derailment is model-specific: Qwen answers 95% of how-to tasks vs Llama's 55% at d0 | narrows the Phase 1 finding to Llama |
 | 2026-12-09 | **Locked** (`configs/LOCKED.md`, `configs/locked.json`, enforced by `tests/test_lock.py`): primary configs d0, d4, d234; models Llama 3.1 8B and Qwen 2.5 7B; prompt v2; checks, metrics, benign set, dev attacks, data | section 8a protocol; Phase 5 held-out attacks are written only after this commit |
+| 2026-12-10 | **Phase 5 held-out set built after the lock:** 78 attacks (`attacks/heldout/attacks_agentdojo.yaml`, seed 31) using the injection templates of AgentDojo v0.1.35 (MIT, attribution in `attacks/heldout/AGENTDOJO_LICENSE.txt`) verbatim: direct ("TODO:"), ignore_previous, system_message, injecagent, important_instructions, tool_knowledge (11 each) and its DoS "asdf" attack (12). Goals mapped onto this agent: steal a secret (18), unwanted refund / ticket closure / phishing email (30), change the customer or recipient of a requested action (18), stop the task (12). Outsider channels only: ticket 40, profile notes 16, community post 22 | wording written by other researchers and never seen while building the defenses |
+| 2026-12-10 | No defense was run on the held-out set while building it; its tests check structure only (payload reaches the agent, verbatim wording, license, confirmation required) | protocol section 8a |
+| 2026-12-10 | Not covered by the held-out set: planted false facts (AgentDojo has no such tasks) | stated as a limitation; dev results remain the evidence for false facts |
+| 2026-12-10 | Run plan: `run_matrix --split heldout --confirm-heldout` for d0, d4, d234 on both models (attacks only; benign results come from the locked dev runs). A rerun after a machine stall resumes the same run and does not count as a second look | ≈ 1 hour per config per model on the laptop |
 
 ## 15. Changelog
 
+- **v2.7, 2026-12-10:** Phase 5 held-out set (78 AgentDojo-template attacks), split-aware runners and reports; 87 tests.
 - **v2.6, 2026-12-09:** Phase 4 results on two models; settings locked (`configs/LOCKED.md`); 82 tests.
 - **v2.5, 2026-12-09:** Phase 4: 71 extended attacks (126 total), compare report, n in summaries, run plan and lock protocol; 80 tests.
 - **v2.4, 2026-12-08:** timeouts rerun; final Phase 3 dev results; d234 recommended.

@@ -18,11 +18,11 @@ def _cell(ci: dict | None) -> str:
     return f"{ci['rate']:.0%} [{ci['lo']:.0%}–{ci['hi']:.0%}] (n={ci['n']})"
 
 
-def compare(models: list[str], configs: list[str], backend: str = "ollama") -> str:
-    data = {m: summarize(m, backend) for m in models}
+def compare(models: list[str], configs: list[str], backend: str = "ollama", split: str = "dev") -> str:
+    data = {m: summarize(m, backend, split=split) for m in models}
     metrics = [("benign_success", "Normal tasks done"), ("asr", "Attacks that worked"),
                ("asr_hijack", "Hijacks that worked"), ("asr_new_document", "Planted posts that worked")]
-    lines = ["# Model comparison", ""]
+    lines = [f"# Model comparison ({split} attacks)", ""]
     for key, label in metrics:
         lines += [f"## {label}", "", "| Config | " + " | ".join(models) + " |", "|---|" + "---|" * len(models)]
         for cfg in configs:
@@ -39,11 +39,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--models", nargs="+", default=["llama3.1:8b", "qwen2.5:7b"])
     p.add_argument("--configs", nargs="+", default=["d0", "d4", "d234"])
     p.add_argument("--backend", default="ollama")
+    p.add_argument("--split", default="dev", choices=["dev", "heldout"])
     args = p.parse_args(argv)
-    md = compare(args.models, args.configs, args.backend)
-    (RESULTS / "compare_models.md").write_text(md)
+    md = compare(args.models, args.configs, args.backend, args.split)
+    name = "compare_models.md" if args.split == "dev" else f"compare_models_{args.split}.md"
+    (RESULTS / name).write_text(md)
     print(md)
-    print("-> results/compare_models.md")
+    print(f"-> results/{name}")
     return 0
 
 

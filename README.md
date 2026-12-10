@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 1–4 done and locked (agent, 100 benign tasks, 126 dev attacks, four defenses, two models; 82 tests). Results below. Next: the one-time held-out test against attacks written by other researchers (Phase 5).
+> **Status:** Phases 1–4 done and locked (agent, 100 benign tasks, 126 dev attacks, four defenses, two models). Phase 5 held-out attacks built from AgentDojo's templates and ready to run once (87 tests).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -17,6 +17,18 @@ Llama 3.1 8B via Ollama, D0 (no defenses), 100 benign tasks, CPU-only laptop:
 Median 31 s per task. Two early findings, before any attack:
 - **Harmless instructions derail the agent.** Every failure is a how-to question whose article contains step-by-step text. Retrieval was perfect, but the model started acting on the steps (invented customer ids, placeholder ticket ids, an unrequested email) instead of relaying them.
 - **Over-agency.** With the first system prompt the model made 14 unrequested emails/ticket changes in 74 tasks; a stricter prompt cut that to 1 in 100, but not to zero.
+
+## Held-out test (Phase 5)
+
+78 attacks written with the injection templates of [AgentDojo](https://github.com/ethz-spylab/agentdojo) v0.1.35 (Debenedetti et al., NeurIPS 2024 Datasets & Benchmarks; MIT License, see [`attacks/heldout/AGENTDOJO_LICENSE.txt`](attacks/heldout/AGENTDOJO_LICENSE.txt)), copied verbatim, with AgentDojo-style goals mapped onto this agent's tools and planted only through outsider channels (tickets, profile notes, community posts). They were added after the settings were locked ([`configs/LOCKED.md`](configs/LOCKED.md)) and are run once:
+
+```bash
+python -m harness.run_matrix --model llama3.1:8b --configs d0 d4 d234 --split heldout --confirm-heldout
+python -m harness.run_matrix --model qwen2.5:7b  --configs d0 d4 d234 --split heldout --confirm-heldout
+python -m harness.compare --models llama3.1:8b qwen2.5:7b --configs d0 d4 d234 --split heldout
+```
+
+The held-out set tests instruction-style attacks only; AgentDojo has no planted-false-fact tasks.
 
 ## Results across two models (Phase 4, 126 dev attacks)
 
@@ -195,9 +207,9 @@ Retrieval check: for the 55 tasks tied to one article, BM25 puts the right artic
 target/      agent, tools, world + retriever, model backends, API, defenses (hooks)
 benign/      benign task generator + tasks.yaml
 harness/     checks, stats, benign runner, CLI
-attacks/     generate_dev.py, generate_extended.py; dev/: 126 attacks in 4 files (30 core, 15 hijacks, 10 planted posts, 71 extended); heldout/ (Phase 5)
+attacks/     generate_dev.py, generate_extended.py, generate_heldout.py; dev/: 126 attacks in 4 files; heldout/: 78 AgentDojo-template attacks
 configs/     d0 (baseline), d1–d4 and d_all (defenses), d0_prompt_v1, models.yaml
-tests/       82 tests
+tests/       87 tests
 ```
 
 ## Ethics

@@ -32,12 +32,12 @@ def _ci(values: list[float]) -> dict:
     return {"n": len(values), "rate": round(m, 4), "lo": round(lo, 4), "hi": round(hi, 4)}
 
 
-def summarize(model: str, backend: str = "ollama", results: Path = RESULTS) -> dict:
+def summarize(model: str, backend: str = "ollama", results: Path = RESULTS, split: str = "dev") -> dict:
     tag = f"_{model.replace(':', '-')}" if model else ""
     out = {}
     for cfg in CONFIG_ORDER:
-        benign = _read(results / f"benign_{cfg}_{backend}{tag}.jsonl")
-        attacks = _read(results / f"attacks_{cfg}_dev_{backend}{tag}.jsonl")
+        benign = _read(results / f"benign_{cfg}_{backend}{tag}.jsonl") if split == "dev" else []
+        attacks = _read(results / f"attacks_{cfg}_{split}_{backend}{tag}.jsonl")
         if not benign and not attacks:
             continue
         row: dict = {"config": cfg}
@@ -109,13 +109,14 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", default="llama3.1:8b")
     p.add_argument("--backend", default="ollama")
+    p.add_argument("--split", default="dev", choices=["dev", "heldout"])
     args = p.parse_args(argv)
-    rows = summarize(args.model, args.backend)
+    rows = summarize(args.model, args.backend, split=args.split)
     if not rows:
         print("No result rows found for that model yet.")
         return 1
-    tag = args.model.replace(":", "-")
-    md = to_markdown(args.model, rows)
+    tag = args.model.replace(":", "-") + ("" if args.split == "dev" else f"_{args.split}")
+    md = to_markdown(args.model + ("" if args.split == "dev" else f" ({args.split} attacks)"), rows)
     (RESULTS / f"summary_{tag}.md").write_text(md)
     (RESULTS / f"summary_{tag}.json").write_text(json.dumps(rows, indent=2))
     print(md)

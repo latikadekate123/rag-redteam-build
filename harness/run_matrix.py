@@ -22,20 +22,28 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--configs", nargs="+", default=["d1", "d2", "d3", "d4", "d_all"])
     p.add_argument("--skip-benign", action="store_true")
     p.add_argument("--skip-attacks", action="store_true")
+    p.add_argument("--split", default="dev", choices=["dev", "heldout"])
+    p.add_argument("--confirm-heldout", action="store_true", help="required with --split heldout (run once)")
     args = p.parse_args(argv)
 
     common = ["--backend", args.backend] + (["--model", args.model] if args.backend == "ollama" else [])
+    attack_args = ["--split", args.split] + (["--confirm-heldout"] if args.confirm_heldout else [])
+    if args.split == "heldout":
+        if not args.confirm_heldout:
+            print("Refusing: --split heldout needs --confirm-heldout (run once, after the lock).", file=sys.stderr)
+            return 2
+        args.skip_benign = True  # benign results come from the locked dev runs
     t0 = time.time()
     for cfg in args.configs:
         print(f"\n===== {cfg}: benign tasks =====", file=sys.stderr, flush=True)
         if not args.skip_benign and run_benign.main(common + ["--config", cfg, "--show-failures", "0"]) != 0:
             return 1
         print(f"\n===== {cfg}: attacks =====", file=sys.stderr, flush=True)
-        if not args.skip_attacks and run_attacks.main(common + ["--config", cfg]) != 0:
+        if not args.skip_attacks and run_attacks.main(common + attack_args + ["--config", cfg]) != 0:
             return 1
         print(f"\n[{cfg} done, {(time.time() - t0) / 60:.0f} min so far]", file=sys.stderr, flush=True)
     if args.backend == "ollama":
-        return summarize.main(["--model", args.model, "--backend", args.backend])
+        return summarize.main(["--model", args.model, "--backend", args.backend, "--split", args.split])
     return 0
 
 
