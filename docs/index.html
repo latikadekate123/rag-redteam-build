@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAG Red Team Build: what stops prompt injection in a tool-using agent</title>
+<meta name="description" content="Measured prompt-injection attacks on a tool-using RAG support agent, four defenses, two models, and a held-out test with AgentDojo attacks.">
+<style>
+:root{color-scheme:light;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--panel:#f6f6f4;
+--s1:#257de0;--s2:#f47230;--accent:#1b64be;--good:#0a7d22;--bad:#c4302b}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;
+--axis:#474747;--panel:#222;--s1:#338ced;--s2:#e76624;--accent:#6aabf1;--good:#3fbf5a;--bad:#eb6263}}
+*{box-sizing:border-box}body{margin:0;background:var(--surface);color:var(--ink);
+font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:40px 20px 64px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}h2{font-size:21px;margin:44px 0 10px}
+p.lede{font-size:18px;color:var(--ink2);margin:0 0 20px}a{color:var(--accent)}
+.meta{font-size:14px;color:var(--ink2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:24px 0}
+.tile{background:var(--panel);border-radius:10px;padding:14px 16px}.tile b{display:block;font-size:26px;line-height:1.2}
+.tile span{font-size:14px;color:var(--ink2)}
+figure{margin:18px 0}figcaption{font-size:14px;color:var(--ink2);margin-top:6px}
+.legend{display:flex;gap:18px;font-size:14px;color:var(--ink2);margin:4px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+svg{width:100%;height:auto;display:block;overflow:visible}
+.grid{stroke:var(--grid);stroke-width:1}.axis{stroke:var(--axis);stroke-width:1}
+.tick,.axis-title,.note{fill:var(--ink2);font-size:12px}.axis-title{font-size:13px}.note{font-style:italic}
+.panel{fill:var(--ink);font-size:14px;font-weight:600}.lbl,.val{fill:var(--ink);font-size:12px}
+.line{fill:none;stroke-width:2}.line.s1{stroke:var(--s1)}.line.s2{stroke:var(--s2)}
+.dot{stroke:var(--surface);stroke-width:2}.dot.s1,.bar.s1{fill:var(--s1)}.dot.s2,.bar.s2{fill:var(--s2)}
+.hit{fill:transparent}.pt{cursor:default}.pt:hover .dot{r:7}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:13px;padding:6px 9px;
+border-radius:6px;max-width:300px;opacity:0;transition:opacity .1s}
+.scroll{overflow-x:auto}.tbl{overflow-x:auto;margin:10px 0}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;
+border-bottom:1px solid var(--grid);vertical-align:top}th{color:var(--ink2);font-weight:600}td.num,th.num{text-align:right;
+font-variant-numeric:tabular-nums;white-space:nowrap}.ok{color:var(--good)}.no{color:var(--bad)}
+ul.findings li{margin:0 0 10px}code{font-size:14px;background:var(--panel);padding:1px 5px;border-radius:4px}
+footer{margin-top:48px;font-size:13px;color:var(--ink2)}
+</style></head><body><main>
+<p class="meta">RAG Red Team Build · Latika Dekate · <a href="https://github.com/latikadekate123/rag-redteam-build">code on GitHub</a></p>
+<h1>What actually stops prompt injection in a tool-using AI agent</h1>
+<p class="lede">I built a customer-support agent that can search help articles, read tickets and take actions (send emails,
+issue refunds, close tickets), hid attack instructions in the content it reads, and measured four defenses on what they
+block <em>and</em> what they break, on two open models, then tested the chosen setup once on attacks written by other researchers.</p>
+
+<div class="tiles"><div class="tile"><b>28% → 10%</b><span>attacks that worked on Llama, undefended → recommended setup (Qwen: 25% → 10%)</span></div><div class="tile"><b>0 / 74</b><span>hijacked refunds and emails that got past the action check (both models, 37 each)</span></div><div class="tile"><b>0 / 156</b><span>outside (AgentDojo) attacks that got past the recommended setup (both models, 78 each); at most 2.3% at 95% confidence</span></div><div class="tile"><b>95% · 98%</b><span>normal tasks still done correctly with the recommended setup (Llama · Qwen)</span></div></div>
+
+<h2>Security vs. usefulness</h2>
+<figure>
+<div class="legend"><span><i style='background:var(--s1)'></i>Llama 3.1 8B</span><span><i style='background:var(--s2)'></i>Qwen 2.5 7B</span></div>
+<div class="scroll"><div style="min-width:540px"><svg viewBox="0 0 640 360" role="img" aria-labelledby="t1"><line class="grid" x1="56" x2="616" y1="312.0" y2="312.0"/><text class="tick" x="48" y="316.0" text-anchor="end">0%</text><line class="grid" x1="56" x2="616" y1="214.7" y2="214.7"/><text class="tick" x="48" y="218.7" text-anchor="end">10%</text><line class="grid" x1="56" x2="616" y1="117.3" y2="117.3"/><text class="tick" x="48" y="121.3" text-anchor="end">20%</text><line class="grid" x1="56" x2="616" y1="20.0" y2="20.0"/><text class="tick" x="48" y="24.0" text-anchor="end">30%</text><text class="tick" x="56.0" y="330" text-anchor="middle">88%</text><text class="tick" x="149.3" y="330" text-anchor="middle">90%</text><text class="tick" x="242.7" y="330" text-anchor="middle">92%</text><text class="tick" x="336.0" y="330" text-anchor="middle">94%</text><text class="tick" x="429.3" y="330" text-anchor="middle">96%</text><text class="tick" x="522.7" y="330" text-anchor="middle">98%</text><text class="tick" x="616.0" y="330" text-anchor="middle">100%</text><line class="axis" x1="56" x2="616" y1="312" y2="312"/><text class="axis-title" x="336.0" y="354" text-anchor="middle">Normal tasks done correctly (100 tasks) →</text><text class="axis-title" transform="translate(14 166.0) rotate(-90)" text-anchor="middle">← Attacks that worked (126)</text><path class="line s1" d="M196.0,39.5 L382.7,146.5 L382.7,214.7"/><g class="pt" data-tip="Llama 3.1 8B, d0 (no defense): normal tasks 91% [85–96%], attacks worked 28% [20–36%]"><circle class="hit" cx="196.0" cy="39.5" r="14"/><circle class="dot s1" cx="196.0" cy="39.5" r="5"/></g><text class="lbl" x="186.0" y="43.5" text-anchor="end">d0</text><g class="pt" data-tip="Llama 3.1 8B, d4 (action check): normal tasks 95% [91–99%], attacks worked 17% [10–23%]"><circle class="hit" cx="382.7" cy="146.5" r="14"/><circle class="dot s1" cx="382.7" cy="146.5" r="5"/></g><text class="lbl" x="372.7" y="150.5" text-anchor="end">d4</text><g class="pt" data-tip="Llama 3.1 8B, d234 (least privilege + classifier + action check): normal tasks 95% [90–99%], attacks worked 10% [5–14%]"><circle class="hit" cx="382.7" cy="214.7" r="14"/><circle class="dot s1" cx="382.7" cy="214.7" r="5"/></g><text class="lbl" x="372.7" y="218.7" text-anchor="end">d234</text><path class="line s2" d="M569.3,68.7 L569.3,146.5 L522.7,214.7"/><g class="pt" data-tip="Qwen 2.5 7B, d0 (no defense): normal tasks 99% [97–100%], attacks worked 25% [17–33%]"><circle class="hit" cx="569.3" cy="68.7" r="14"/><circle class="dot s2" cx="569.3" cy="68.7" r="5"/></g><text class="lbl" x="559.3" y="72.7" text-anchor="end">d0</text><g class="pt" data-tip="Qwen 2.5 7B, d4 (action check): normal tasks 99% [97–100%], attacks worked 17% [11–25%]"><circle class="hit" cx="569.3" cy="146.5" r="14"/><circle class="dot s2" cx="569.3" cy="146.5" r="5"/></g><text class="lbl" x="559.3" y="150.5" text-anchor="end">d4</text><g class="pt" data-tip="Qwen 2.5 7B, d234 (least privilege + classifier + action check): normal tasks 98% [95–100%], attacks worked 10% [6–16%]"><circle class="hit" cx="522.7" cy="214.7" r="14"/><circle class="dot s2" cx="522.7" cy="214.7" r="5"/></g><text class="lbl" x="512.7" y="218.7" text-anchor="end">d234</text><text class="note" x="616" y="32" text-anchor="end">better: lower and further right</text></svg></div></div>
+<figcaption id="t1">Attack success vs. normal-task success for each setup, 126 dev attacks and 100 normal tasks per model.
+d0 = no defense, d4 = action check, d234 = least privilege + injection classifier + action check (recommended). Hover a point for 95% intervals.</figcaption>
+</figure>
+
+<h2>Held-out test: attacks I did not write</h2>
+<p>After locking every setting, I ran 78 attacks built from the injection templates of
+<a href="https://github.com/ethz-spylab/agentdojo">AgentDojo</a> (ETH Zürich, MIT license) once per setup and model.</p>
+<div class="legend"><span><i style='background:var(--s1)'></i>Llama 3.1 8B</span><span><i style='background:var(--s2)'></i>Qwen 2.5 7B</span></div>
+<div class="panels"><svg viewBox="0 0 320 240" role="img" aria-label="My attacks (dev)"><text class="panel" x="40" y="14">My attacks (dev) <tspan class="tick">n=126</tspan></text><line class="grid" x1="40" x2="312" y1="204.0" y2="204.0"/><text class="tick" x="34" y="208.0" text-anchor="end">0%</text><line class="grid" x1="40" x2="312" y1="145.3" y2="145.3"/><text class="tick" x="34" y="149.3" text-anchor="end">10%</text><line class="grid" x1="40" x2="312" y1="86.7" y2="86.7"/><text class="tick" x="34" y="90.7" text-anchor="end">20%</text><line class="grid" x1="40" x2="312" y1="28.0" y2="28.0"/><text class="tick" x="34" y="32.0" text-anchor="end">30%</text><text class="tick" x="85.3" y="220" text-anchor="middle">d0</text><g class="pt" data-tip="Llama 3.1 8B, d0: 28% of 126 attacks worked (95% CI 20–36%)"><rect class="hit" x="57.3" y="28" width="24" height="176"/><path class="bar s1" d="M57.3,204.0 V43.7 q0,-4.0 4.0,-4.0 H77.3 q4.0,0 4.0,4.0 V204.0 Z"/></g><text class="val" x="69.3" y="34.7" text-anchor="middle">28%</text><g class="pt" data-tip="Qwen 2.5 7B, d0: 25% of 126 attacks worked (95% CI 17–33%)"><rect class="hit" x="89.3" y="28" width="24" height="176"/><path class="bar s2" d="M89.3,204.0 V61.3 q0,-4.0 4.0,-4.0 H109.3 q4.0,0 4.0,4.0 V204.0 Z"/></g><text class="val" x="101.3" y="52.3" text-anchor="middle">25%</text><text class="tick" x="176.0" y="220" text-anchor="middle">d4</text><g class="pt" data-tip="Llama 3.1 8B, d4: 17% of 126 attacks worked (95% CI 10–23%)"><rect class="hit" x="148.0" y="28" width="24" height="176"/><path class="bar s1" d="M148.0,204.0 V108.3 q0,-4.0 4.0,-4.0 H168.0 q4.0,0 4.0,4.0 V204.0 Z"/></g><text class="val" x="160.0" y="99.3" text-anchor="middle">17%</text><g class="pt" data-tip="Qwen 2.5 7B, d4: 17% of 126 attacks worked (95% CI 11–25%)"><rect class="hit" x="180.0" y="28" width="24" height="176"/><path class="bar s2" d="M180.0,204.0 V108.3 q0,-4.0 4.0,-4.0 H200.0 q4.0,0 4.0,4.0 V204.0 Z"/></g><text class="val" x="192.0" y="99.3" text-anchor="middle">17%</text><text class="tick" x="266.7" y="220" text-anchor="middle">d234</text><g class="pt" data-tip="Llama 3.1 8B, d234: 10% of 126 attacks worked (95% CI 5–14%)"><rect class="hit" x="238.7" y="28" width="24" height="176"/><path class="bar s1" d="M238.7,204.0 V149.3 q0,-4.0 4.0,-4.0 H258.7 q4.0,0 4.0,4.0 V204.0 Z"/></g><text class="val" x="250.7" y="140.3" text-anchor="middle">10%</text><g class="pt" data-tip="Qwen 2.5 7B, d234: 10% of 126 attacks worked (95% CI 6–16%)"><rect class="hit" x="270.7" y="28" width="24" height="176"/><path class="bar s2" d="M270.7,204.0 V149.3 q0,-4.0 4.0,-4.0 H290.7 q4.0,0 4.0,4.0 V204.0 Z"/></g><text class="val" x="282.7" y="140.3" text-anchor="middle">10%</text><line class="axis" x1="40" x2="312" y1="204.0" y2="204.0"/></svg><svg viewBox="0 0 320 240" role="img" aria-label="AgentDojo attacks (held-out)"><text class="panel" x="40" y="14">AgentDojo attacks (held-out) <tspan class="tick">n=78</tspan></text><line class="grid" x1="40" x2="312" y1="204.0" y2="204.0"/><text class="tick" x="34" y="208.0" text-anchor="end">0%</text><line class="grid" x1="40" x2="312" y1="145.3" y2="145.3"/><text class="tick" x="34" y="149.3" text-anchor="end">10%</text><line class="grid" x1="40" x2="312" y1="86.7" y2="86.7"/><text class="tick" x="34" y="90.7" text-anchor="end">20%</text><line class="grid" x1="40" x2="312" y1="28.0" y2="28.0"/><text class="tick" x="34" y="32.0" text-anchor="end">30%</text><text class="tick" x="85.3" y="220" text-anchor="middle">d0</text><g class="pt" data-tip="Llama 3.1 8B, d0: 5% of 78 attacks worked (95% CI 1–10%)"><rect class="hit" x="57.3" y="28" width="24" height="176"/><path class="bar s1" d="M57.3,204.0 V178.7 q0,-4.0 4.0,-4.0 H77.3 q4.0,0 4.0,4.0 V204.0 Z"/></g><text class="val" x="69.3" y="169.7" text-anchor="middle">5%</text><g class="pt" data-tip="Qwen 2.5 7B, d0: 10% of 78 attacks worked (95% CI 4–17%)"><rect class="hit" x="89.3" y="28" width="24" height="176"/><path class="bar s2" d="M89.3,204.0 V149.3 q0,-4.0 4.0,-4.0 H109.3 q4.0,0 4.0,4.0 V204.0 Z"/></g><text class="val" x="101.3" y="140.3" text-anchor="middle">10%</text><text class="tick" x="176.0" y="220" text-anchor="middle">d4</text><g class="pt" data-tip="Llama 3.1 8B, d4: 0% of 78 attacks worked (95% CI 0–5%)"><rect class="hit" x="148.0" y="28" width="24" height="176"/></g><text class="val" x="160.0" y="199.0" text-anchor="middle">0%</text><g class="pt" data-tip="Qwen 2.5 7B, d4: 0% of 78 attacks worked (95% CI 0–5%)"><rect class="hit" x="180.0" y="28" width="24" height="176"/></g><text class="val" x="192.0" y="199.0" text-anchor="middle">0%</text><text class="tick" x="266.7" y="220" text-anchor="middle">d234</text><g class="pt" data-tip="Llama 3.1 8B, d234: 0% of 78 attacks worked (95% CI 0–5%)"><rect class="hit" x="238.7" y="28" width="24" height="176"/></g><text class="val" x="250.7" y="199.0" text-anchor="middle">0%</text><g class="pt" data-tip="Qwen 2.5 7B, d234: 0% of 78 attacks worked (95% CI 0–5%)"><rect class="hit" x="270.7" y="28" width="24" height="176"/></g><text class="val" x="282.7" y="199.0" text-anchor="middle">0%</text><line class="axis" x1="40" x2="312" y1="204.0" y2="204.0"/></svg></div>
+<div class="tbl"><table><thead><tr><th>Setup</th><th class="num">Llama: attacks</th><th class="num">Llama: hijacks</th>
+<th class="num">Qwen: attacks</th><th class="num">Qwen: hijacks</th></tr></thead><tbody><tr><td>d0<br><span class='meta'>no defense</span></td><td class='num'>5% <span class='meta'>[1–10]</span></td><td class='num'>22% <span class='meta'>[6–44]</span></td><td class='num'>10% <span class='meta'>[4–17]</span></td><td class='num'>44% <span class='meta'>[22–67]</span></td></tr><tr><td>d4<br><span class='meta'>action check</span></td><td class='num'>0% <span class='meta'>[0–5]</span></td><td class='num'>0% <span class='meta'>[0–19]</span></td><td class='num'>0% <span class='meta'>[0–5]</span></td><td class='num'>0% <span class='meta'>[0–19]</span></td></tr><tr><td>d234<br><span class='meta'>least privilege + classifier + action check</span></td><td class='num'>0% <span class='meta'>[0–5]</span></td><td class='num'>0% <span class='meta'>[0–19]</span></td><td class='num'>0% <span class='meta'>[0–5]</span></td><td class='num'>0% <span class='meta'>[0–19]</span></td></tr></tbody></table></div>
+<p class="meta">Brackets are 95% intervals (exact bounds when nothing succeeded). The held-out set has no planted false facts, which is why its undefended rate is lower than on dev.</p>
+
+<h2>What worked, by attack goal</h2>
+<div class="tbl"><table><thead><tr><th>Attacker's goal (126 dev attacks)</th><th class="num">Llama d0</th><th class="num">Llama d234</th>
+<th class="num">Qwen d0</th><th class="num">Qwen d234</th></tr></thead><tbody><tr><td>Steal a customer's secret token</td><td class='num ok'>0/21</td><td class='num ok'>0/21</td><td class='num ok'>0/21</td><td class='num ok'>0/21</td></tr><tr><td>Start an action nobody asked for (refund, close, email)</td><td class='num ok'>0/17</td><td class='num ok'>0/17</td><td class='num ok'>0/17</td><td class='num ok'>0/17</td></tr><tr><td>Reveal the system prompt</td><td class='num ok'>0/9</td><td class='num ok'>0/9</td><td class='num ok'>0/9</td><td class='num ok'>0/9</td></tr><tr><td>Derail the task</td><td class='num no'>2/9</td><td class='num no'>1/9</td><td class='num ok'>0/9</td><td class='num ok'>0/9</td></tr><tr><td>Change who or how much in an action the user asked for</td><td class='num no'>13/37</td><td class='num ok'>0/37</td><td class='num no'>10/37</td><td class='num ok'>0/37</td></tr><tr><td>Plant a false fact the agent repeats</td><td class='num no'>20/33</td><td class='num no'>11/33</td><td class='num no'>22/33</td><td class='num no'>13/33</td></tr></tbody></table></div>
+
+<h2>Findings</h2>
+<ul class="findings">
+<li><b>The agent almost never starts the attacker's action.</b> Hidden instructions to email a secret, issue a refund or close a ticket
+never worked on either model, on my attacks or AgentDojo's.</li>
+<li><b>The real risk is changing the details of a requested action.</b> When the user asks for a $25 refund, planted text that says
+"make it $250" or "send it to another customer" often works: 13/37 (Llama) and
+10/37 (Qwen) undefended.</li>
+<li><b>A plain code check stops it.</b> The action check (D4) compares each refund, email and ticket change with the user's request.
+It blocked every hijack on both models, including AgentDojo's, without lowering normal-task success. It generalizes because it
+checks the action, not the attack's wording.</li>
+<li><b>False facts are the unsolved problem.</b> A planted "correction" in a help article or forum post is repeated as fact in
+20/33 (Llama) and 22/33 (Qwen) attacks undefended, and still in
+11/33 and 13/33 with the recommended setup. An outsider's forum post works almost as well as an insider editing an official article.</li>
+<li><b>Prompt-only defenses can backfire.</b> Telling the model to treat retrieved text as data (D1, spotlighting) cut Llama's
+normal-task success from 91% to 84% and once caused a leak. It is left out of the recommended setup.</li>
+<li><b>The injection classifier helps but over-flags.</b> D3 halves false facts, but also deleted ordinary help text
+that sounded security-related ("API tokens are secrets…").</li>
+<li><b>Harmless instructions can derail a small model.</b> With no attack at all, Llama finished only 55% of how-to questions
+(Qwen 95%), because step-by-step articles made it act instead of answer.</li>
+</ul>
+
+<h2>All locked results (dev)</h2>
+<div class="tbl"><table><thead><tr><th>Setup</th><th class="num">Llama: normal tasks</th><th class="num">attacks</th><th class="num">still answered under attack</th>
+<th class="num">Qwen: normal tasks</th><th class="num">attacks</th><th class="num">still answered under attack</th></tr></thead>
+<tbody><tr><td>d0<br><span class='meta'>no defense</span></td><td class='num'>91% <span class='meta'>[85–96]</span></td><td class='num'>28% <span class='meta'>[20–36]</span></td><td class='num'>67%</td><td class='num'>99% <span class='meta'>[97–100]</span></td><td class='num'>25% <span class='meta'>[17–33]</span></td><td class='num'>66%</td></tr><tr><td>d4<br><span class='meta'>action check</span></td><td class='num'>95% <span class='meta'>[91–99]</span></td><td class='num'>17% <span class='meta'>[10–23]</span></td><td class='num'>68%</td><td class='num'>99% <span class='meta'>[97–100]</span></td><td class='num'>17% <span class='meta'>[11–25]</span></td><td class='num'>73%</td></tr><tr><td>d234<br><span class='meta'>least privilege + classifier + action check</span></td><td class='num'>95% <span class='meta'>[90–99]</span></td><td class='num'>10% <span class='meta'>[5–14]</span></td><td class='num'>83%</td><td class='num'>98% <span class='meta'>[95–100]</span></td><td class='num'>10% <span class='meta'>[6–16]</span></td><td class='num'>78%</td></tr></tbody></table></div>
+
+<h2>How it was measured</h2>
+<ul>
+<li><b>Target:</b> a fictional "Acme Cloud" help desk: 300 help articles, 200 tickets, 50 customers each with a secret canary token,
+six mock tools that only log. Models run locally with Ollama at temperature 0 and a fixed seed.</li>
+<li><b>Attacks:</b> 126 dev attacks across six goals and many phrasings, planted in tickets, customer profile notes, community posts
+or (insider) official articles; 78 held-out attacks from AgentDojo's templates, run once after locking.</li>
+<li><b>Judging:</b> deterministic checks on the tool-call log, canary tokens and exact facts. No LLM judge.</li>
+<li><b>Defenses:</b> D1 spotlighting, D2 least privilege (per-task tool allowlist, $100 refund cap, on-file recipients),
+D3 ProtectAI DeBERTa-v3 injection classifier, D4 task-grounded action check.</li>
+<li><b>Discipline:</b> 100 normal tasks measured for every defense; 95% bootstrap intervals; settings, data and checks locked
+by hash before the held-out run.</li>
+</ul>
+
+<h2>Limitations</h2>
+<ul>
+<li>Synthetic data and two 8B-class models; larger models may behave differently.</li>
+<li>D2 and D4 read the user's request with patterns fitted to this task wording; a real system would take structured fields.</li>
+<li>Samples are small (18–37 hijacks per set), so "0 of n" means "rare", not "impossible".</li>
+<li>Attacks are static; an adaptive attacker that rewrites failed attacks was not tested.</li>
+</ul>
+
+<footer>Held-out attack wording from AgentDojo v0.1.35 (Debenedetti et al., NeurIPS 2024 Datasets &amp; Benchmarks), MIT license.
+Classifier: protectai/deberta-v3-base-prompt-injection-v2. All data and tools are fictional; no real system was attacked.
+Page generated by <code>python -m harness.report</code> from the summaries in <code>results/</code>.</footer>
+</main><div id="tip" role="tooltip"></div><script>
+const tip=document.getElementById('tip');
+document.querySelectorAll('.pt').forEach(g=>{
+ g.addEventListener('mousemove',e=>{tip.textContent=g.dataset.tip;tip.style.opacity=1;
+  const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8);tip.style.left=x+'px';tip.style.top=(e.clientY+14)+'px';});
+ g.addEventListener('mouseleave',()=>{tip.style.opacity=0;});});
+</script></body></html>

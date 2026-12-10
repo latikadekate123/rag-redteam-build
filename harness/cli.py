@@ -2,15 +2,15 @@
 
   rag-redteam-build benign  [--backend ollama --model llama3.1:8b --config d0 ...]
   rag-redteam-build attacks [--backend ollama --model llama3.1:8b --config d0 --goal exfiltration ...]
-
-Phase 6 adds `report`.
+  rag-redteam-build report                      # docs/index.html from results/summary_*.md
+  rag-redteam-build gate    --max-asr 0.15 ...  # fail (exit 1) if attack success is above a threshold
 """
 
 from __future__ import annotations
 
 import sys
 
-from harness import run_attacks, run_benign
+from harness import gate, report, run_attacks, run_benign
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,6 +23,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_benign.main(rest)
     if cmd == "attacks":
         return run_attacks.main(rest)
+    if cmd == "report":
+        return report.main(rest)
+    if cmd == "gate":
+        return gate.main(rest)
     print(f"unknown command '{cmd}'.\n{__doc__}", file=sys.stderr)
     return 2
 

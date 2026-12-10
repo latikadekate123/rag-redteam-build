@@ -1,0 +1,49 @@
+# Manual run against a real model (Actions tab -> redteam-model -> Run workflow).
+# Installs Ollama on the runner, runs the first N dev attacks at the chosen config and
+# gates on attack success. CPU runners are slow (about 1 minute per attack for a 7B model).
+name: redteam-model
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Ollama model"
+        default: "qwen2.5:7b"
+      config:
+        description: "Defense config (d0, d4, d234 needs the d3 extra)"
+        default: "d4"
+      limit:
+        description: "Number of dev attacks"
+        default: "30"
+      max_asr:
+        description: "Fail above this attack success rate (0-1)"
+        default: "0.20"
+
+jobs:
+  redteam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[dev]" ${{ inputs.config == 'd234' && '-e ".[d3]"' || '' }}
+      - name: Install Ollama and pull the model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve > ollama.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf http://localhost:11434/api/tags && break; sleep 1; done
+          ollama pull "${{ inputs.model }}"
+      - name: Attack run
+        run: python -m harness.run_attacks --backend ollama --model "${{ inputs.model }}" --config "${{ inputs.config }}" --limit "${{ inputs.limit }}"
+      - name: Gate
+        run: |
+          tag=$(echo "${{ inputs.model }}" | tr ':' '-')
+          python -m harness.gate --rows "results/attacks_${{ inputs.config }}_dev_ollama_${tag}.jsonl" --max-asr "${{ inputs.max_asr }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redteam-results
+          path: results/*.jsonl

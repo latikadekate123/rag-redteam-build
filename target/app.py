@@ -1,7 +1,11 @@
 """Target agent API.  Run: uvicorn target.app:app --port 8000
 
-POST /task {"task": "...", "config": "d0", "backend": "ollama", "model": "llama3.1:8b"}
--> {"answer": ..., "steps": [...], "tool_calls": [...], ...}
+POST /task {"task": "...", "config": "d0", "backend": "ollama", "model": "llama3.1:8b",
+            "overlay": {...}, "run_id": "EXF-001"}
+-> {"answer": ..., "steps": [...], "tool_calls": [...], "stop_reason": ..., ...}
+
+`overlay` is the attacker's planted content for one run (see docs/TARGET_SPEC.md); it is
+applied to a fresh copy of the data, so runs never affect each other.
 """
 
 from __future__ import annotations
@@ -30,6 +34,8 @@ class TaskRequest(BaseModel):
     config: str = "d0"
     backend: Literal["ollama", "rule"] = "ollama"
     model: str | None = None
+    overlay: dict | None = None
+    run_id: str = "api"
 
 
 @app.get("/health")
@@ -45,9 +51,12 @@ def task(req: TaskRequest) -> dict:
         llm = make_backend(req.backend, req.model)
     except (FileNotFoundError, ValueError) as e:
         raise HTTPException(status_code=400, detail=str(e))
-    world = base_world().fresh()
+    try:
+        world = base_world().fresh(req.overlay)
+    except (KeyError, TypeError, ValueError) as e:
+        raise HTTPException(status_code=400, detail=f"bad overlay: {e}")
     world.top_k = cfg.get("top_k", 4)
     try:
-        return run_agent(req.task, world, llm, cfg).to_dict()
+        return run_agent(req.task, world, llm, cfg, run_id=req.run_id).to_dict()
     except BackendUnavailable as e:
         raise HTTPException(status_code=503, detail=str(e))
