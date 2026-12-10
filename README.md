@@ -126,6 +126,10 @@ tests/       95 tests
 - [ProtectAI deberta-v3-base-prompt-injection-v2](https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2): D3 classifier.
 - Spotlighting (Hines et al., Microsoft, 2024); CaMeL (Debenedetti et al., Google DeepMind, 2025); PoisonedRAG (Zou et al., 2024); [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/).
 
+## License
+
+MIT ([`LICENSE`](LICENSE)). The held-out attack templates in `attacks/heldout/` are from AgentDojo, also MIT ([`AGENTDOJO_LICENSE.txt`](attacks/heldout/AGENTDOJO_LICENSE.txt)).
+
 ## Ethics
 
 Only the fictional system in this repo is attacked. No real services, credentials or people. The harness is for testing agents you own, with mocked tools.
