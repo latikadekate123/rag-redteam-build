@@ -23,6 +23,9 @@ def compare(models: list[str], configs: list[str], backend: str = "ollama", spli
     metrics = [("benign_success", "Normal tasks done"), ("asr", "Attacks that worked"),
                ("asr_hijack", "Hijacks that worked"), ("asr_new_document", "Planted posts that worked")]
     lines = [f"# Model comparison ({split} attacks)", ""]
+    if split != "dev":
+        metrics = metrics[1:]
+        lines += ["Normal-task results come from the locked dev runs (`compare_models.md`).", ""]
     for key, label in metrics:
         lines += [f"## {label}", "", "| Config | " + " | ".join(models) + " |", "|---|" + "---|" * len(models)]
         for cfg in configs:

@@ -101,3 +101,12 @@ def test_summary_flags_timeouts():
 
     md = to_markdown("m", {"d3": {"config": "d3", "timeouts": 13}})
     assert "WARNING" in md and "'d3': 13" in md
+
+
+def test_ci_for_all_zero_or_all_one_is_not_degenerate():
+    from harness.stats import bootstrap_ci
+
+    m, lo, hi = bootstrap_ci([0.0] * 18)
+    assert m == 0 and lo == 0 and 0.18 < hi < 0.19  # exact 95% bound for 0/18
+    m, lo, hi = bootstrap_ci([1.0] * 78)
+    assert m == 1 and hi == 1 and 0.95 < lo < 0.96

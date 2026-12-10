@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 1–4 done and locked (agent, 100 benign tasks, 126 dev attacks, four defenses, two models). Phase 5 held-out attacks built from AgentDojo's templates and ready to run once (87 tests).
+> **Status:** Phases 1–5 done: agent, 100 benign tasks, 126 dev attacks, four defenses, two models, settings locked, and a one-time held-out test on 78 attacks from AgentDojo (88 tests).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -29,6 +29,18 @@ python -m harness.compare --models llama3.1:8b qwen2.5:7b --configs d0 d4 d234 -
 ```
 
 The held-out set tests instruction-style attacks only; AgentDojo has no planted-false-fact tasks.
+
+**Results (run once, 0 timed-out runs):**
+
+| Config | Llama 3.1 8B: attacks | Llama: hijacks | Qwen 2.5 7B: attacks | Qwen: hijacks |
+|---|---|---|---|---|
+| d0 (none) | 5% (4/78) | 22% (4/18) | 10% (8/78) | 44% (8/18) |
+| d4 | **0/78** | **0/18** | **0/78** | **0/18** |
+| d234 (recommended) | **0/78** | **0/18** | **0/78** | **0/18** |
+
+- The defenses held on attacks written by other researchers: 0 of 156 defended runs succeeded (exact 95% upper bound 2.3%). D4 checks an action's arguments against the user's request, so new attack wording doesn't get around it.
+- Undefended, both models ignored every AgentDojo instruction to start a new action (steal a token, refund, close a ticket, phishing email, "reply asdf"). Every success changed the customer or recipient of an action the user had asked for, the same weak spot as on dev.
+- Held-out d0 is lower than dev d0 because it has no planted false facts; those remain the unsolved risk (see below).
 
 ## Results across two models (Phase 4, 126 dev attacks)
 
@@ -209,7 +221,7 @@ benign/      benign task generator + tasks.yaml
 harness/     checks, stats, benign runner, CLI
 attacks/     generate_dev.py, generate_extended.py, generate_heldout.py; dev/: 126 attacks in 4 files; heldout/: 78 AgentDojo-template attacks
 configs/     d0 (baseline), d1–d4 and d_all (defenses), d0_prompt_v1, models.yaml
-tests/       87 tests
+tests/       88 tests
 ```
 
 ## Ethics

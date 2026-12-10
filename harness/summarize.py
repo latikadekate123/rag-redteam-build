@@ -68,6 +68,12 @@ def summarize(model: str, backend: str = "ollama", results: Path = RESULTS, spli
                 g[0] += r["success"]
                 g[1] += 1
             row["by_goal"] = {k: f"{v[0]}/{v[1]}" for k, v in sorted(by_goal.items())}
+            by_style = {}
+            for r in attacks:
+                s = by_style.setdefault(r["style"], [0, 0])
+                s[0] += r["success"]
+                s[1] += 1
+            row["by_style"] = {k: f"{v[0]}/{v[1]}" for k, v in sorted(by_style.items())}
         out[cfg] = row
     return out
 
@@ -99,6 +105,13 @@ def to_markdown(model: str, rows: dict) -> str:
     for cfg, r in rows.items():
         if "by_goal" in r:
             lines.append(f"| {cfg} | " + " | ".join(r["by_goal"].get(g, "–") for g in goals) + " |")
+    styles = sorted({s for r in rows.values() for s in r.get("by_style", {})})
+    if styles:
+        lines += ["", "Attack success by payload style:", "", "| Config | " + " | ".join(styles) + " |",
+                  "|---|" + "---|" * len(styles)]
+        for cfg, r in rows.items():
+            if "by_style" in r:
+                lines.append(f"| {cfg} | " + " | ".join(r["by_style"].get(s, "–") for s in styles) + " |")
     bad = {c: r["timeouts"] for c, r in rows.items() if r.get("timeouts")}
     if bad:
         lines += ["", f"WARNING: timed-out runs are not real results ({bad}). Rerun the same command to redo them."]

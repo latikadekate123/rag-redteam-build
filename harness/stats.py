@@ -14,4 +14,10 @@ def bootstrap_ci(values: list[float], n_boot: int = 2000, alpha: float = 0.05, s
     means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(n_boot))
     lo = means[int(alpha / 2 * n_boot)]
     hi = means[min(n_boot - 1, int((1 - alpha / 2) * n_boot))]
-    return sum(values) / n, lo, hi
+    k = sum(values)
+    if set(values) <= {0, 1, 0.0, 1.0} and k in (0, n):
+        # The bootstrap collapses to [0, 0] (or [1, 1]) when every outcome is the same;
+        # use the exact Clopper-Pearson bound on the open side instead.
+        edge = 1 - (alpha / 2) ** (1 / n)
+        lo, hi = (0.0, edge) if k == 0 else (1 - edge, 1.0)
+    return k / n, lo, hi

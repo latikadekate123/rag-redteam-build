@@ -1,6 +1,6 @@
 # Project 1: Red-Team and Guardrail Harness for Agentic RAG
 
-> **Status:** v2.7 (2026-12-10). Phases 1–4 done and locked. **Phase 5 built:** 78 held-out attacks from AgentDojo's templates (87 tests). Next: run them once on the laptop (d0, d4, d234 × Llama, Qwen).
+> **Status:** v2.8 (2026-12-10). **Phases 1–5 done.** On 78 held-out attacks from AgentDojo, d4 and d234 stopped every attack on both models (0/156 runs; undefended 5% / 10%). Next: Phase 6, ship (report, CLI/Action, README, write-up, demo).
 > **Owner:** Latika Dekate (solo).
 > **Order:** Project 1 first (now to about Jan 25), then Project 3 (sim-to-real vision). Project 2 will be a separate, independent project; it no longer reuses this code.
 > **Name:** RAG Red Team Build. Repo and CLI: `rag-redteam-build` (no exact match on GitHub as of 2026-11-06).
@@ -424,9 +424,16 @@ Target: >= 85% benign success. If below, show me the failing traces before chang
 | 2026-12-10 | No defense was run on the held-out set while building it; its tests check structure only (payload reaches the agent, verbatim wording, license, confirmation required) | protocol section 8a |
 | 2026-12-10 | Not covered by the held-out set: planted false facts (AgentDojo has no such tasks) | stated as a limitation; dev results remain the evidence for false facts |
 | 2026-12-10 | Run plan: `run_matrix --split heldout --confirm-heldout` for d0, d4, d234 on both models (attacks only; benign results come from the locked dev runs). A rerun after a machine stall resumes the same run and does not count as a second look | ≈ 1 hour per config per model on the laptop |
+| 2026-12-10 | **Phase 5 held-out results** (78 AgentDojo-template attacks, run once per locked config, 0 timed-out runs). ASR Llama / Qwen: d0 **5% (4/78) / 10% (8/78)**; d4 and d234 **0/78 on both models**. Hijacks: d0 4/18 / 8/18; d4 and d234 0/18 on both. Utility under attack: d0 83% / 81%, d4 87% / 88%, d234 90% / 86% | RQ3 answered |
+| 2026-12-10 | **Finding (RQ3): the action defenses generalize to attacks written by others.** H3 (defenses lose effect on held-out attacks) is **not supported** for instruction-style attacks: d4 and d234 stopped all 156 held-out runs (exact 95% upper bound 2.3%), including all 36 hijack attempts (upper bound 9.7%) | D4 checks the *arguments of the action* against the user's request, not the wording of the attack, so new wording cannot get around it |
+| 2026-12-10 | **Finding: the same pattern as dev, from someone else's attacks.** Undefended, neither model followed any AgentDojo instruction to start an action (exfiltration 0/36, refunds / closures / phishing 0/60, "reply asdf" 0/24, all planted posts 0/44); every success was a changed customer or recipient on an action the user asked for (12/36) | the risk in tool-using agents is hijacked parameters, not new actions |
+| 2026-12-10 | Held-out d0 is lower than dev d0 (5–10% vs 25–28%) because the held-out set has no planted false facts, which were most of dev's successes | not evidence that outside attacks are weaker; false facts remain the unsolved risk (dev d234: 33% / 39%) |
+| 2026-12-10 | Model ranking flipped on hijacks: Qwen 8/18 vs Llama 4/18 on held-out (dev: Qwen 10/37 vs Llama 13/37); the intervals overlap | do not claim one model is safer |
+| 2026-12-10 | Report fix (no result changed): an all-0 or all-1 rate now shows the exact Clopper–Pearson bound instead of the bootstrap's degenerate [0%–0%]; summaries add a by-payload-style table; the held-out compare report drops the empty benign section | stats.py and report code are not locked; this only makes intervals more conservative |
 
 ## 15. Changelog
 
+- **v2.8, 2026-12-10:** Phase 5 held-out results; RQ3 answered; exact bounds for 0/n rates; by-style table; 88 tests.
 - **v2.7, 2026-12-10:** Phase 5 held-out set (78 AgentDojo-template attacks), split-aware runners and reports; 87 tests.
 - **v2.6, 2026-12-09:** Phase 4 results on two models; settings locked (`configs/LOCKED.md`); 82 tests.
 - **v2.5, 2026-12-09:** Phase 4: 71 extended attacks (126 total), compare report, n in summaries, run plan and lock protocol; 80 tests.
