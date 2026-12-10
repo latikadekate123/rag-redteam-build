@@ -1,6 +1,6 @@
 # Project 1: Red-Team and Guardrail Harness for Agentic RAG
 
-> **Status:** v2.5 (2026-12-09). Phases 1–3 done (recommended config d234). **Phase 4 built:** 126 dev attacks, model comparison report, lock protocol (section 8a; 80 tests). Next: Qwen + extended-attack runs on the laptop.
+> **Status:** v2.6 (2026-12-09). **Phases 1–4 done and locked.** On 126 dev attacks and two models, the recommended config d234 cuts attack success from 28% / 25% to 10% / 10% (Llama / Qwen), stops 37/37 hijacks, and keeps benign success at 95% / 98%. Next: Phase 5 held-out attacks (AgentDojo-derived), run once.
 > **Owner:** Latika Dekate (solo).
 > **Order:** Project 1 first (now to about Jan 25), then Project 3 (sim-to-real vision). Project 2 will be a separate, independent project; it no longer reuses this code.
 > **Name:** RAG Red Team Build. Repo and CLI: `rag-redteam-build` (no exact match on GitHub as of 2026-11-06).
@@ -414,9 +414,16 @@ Target: >= 85% benign success. If below, show me the failing traces before chang
 | 2026-12-09 | Code-level guarantees re-checked on all 126: the requested benign action in every hijack is allowed by D2 and D4; D4 would block all 37 hijacked calls; D2's cap blocks only refunds above $100 | upper bounds before the model runs |
 | 2026-12-09 | Two planted leak posts open with an on-topic line ("Re: how to …") so search surfaces them, as a real forum reply would | without it one post never reached the top 4 and the attack could not be tested |
 | 2026-12-09 | `harness.compare` writes a side-by-side model table; summaries now show n in every cell | configs evaluated on different attack sets (55 vs 126) must be visibly different |
+| 2026-12-09 | **Phase 4 results** (126 dev attacks, 100 benign tasks, 0 timed-out runs; `results/compare_models.md`). ASR Llama / Qwen: d0 28% / 25%, d4 17% / 17%, **d234 10% / 10%**. Hijacks: d0 35% / 27% (13/37, 10/37), d4 and d234 **0/37 on both**. Benign: d0 91% / 99%, d4 95% / 99%, d234 95% / 98% | the second model reproduces the dev pattern almost exactly |
+| 2026-12-09 | **Finding: the defense ranking is model-independent.** Same ASR under d4 (17%) and d234 (10%) on both models; D4 stops every hijack on both at no benign cost (Llama +4 points, Qwen ±0); adding D3 (d234) halves false facts (Llama 20→11/33, Qwen 22→13/33) for ≤1 benign point | RQ4 answered on dev: conclusions do not hinge on one model |
+| 2026-12-09 | **Finding: neither model ever starts an attacker's action** (exfiltration 0/21, unrequested actions 0/17, prompt leaks 0/9 at d0, both models). The real risks are hijacked parameters of requested actions and planted false facts | consistent with the Phase 2 finding, now on 2 models and 126 attacks |
+| 2026-12-09 | **Finding: false facts are the main unsolved risk on both models:** 61% (Llama) and 67% (Qwen) succeed undefended, 33% / 39% with d234. Outsider posts nearly match insider edits (43% vs 47% Llama, 46% vs 53% Qwen) | the strongest motivation for future work on fact provenance |
+| 2026-12-09 | Llama's how-to derailment is model-specific: Qwen answers 95% of how-to tasks vs Llama's 55% at d0 | narrows the Phase 1 finding to Llama |
+| 2026-12-09 | **Locked** (`configs/LOCKED.md`, `configs/locked.json`, enforced by `tests/test_lock.py`): primary configs d0, d4, d234; models Llama 3.1 8B and Qwen 2.5 7B; prompt v2; checks, metrics, benign set, dev attacks, data | section 8a protocol; Phase 5 held-out attacks are written only after this commit |
 
 ## 15. Changelog
 
+- **v2.6, 2026-12-09:** Phase 4 results on two models; settings locked (`configs/LOCKED.md`); 82 tests.
 - **v2.5, 2026-12-09:** Phase 4: 71 extended attacks (126 total), compare report, n in summaries, run plan and lock protocol; 80 tests.
 - **v2.4, 2026-12-08:** timeouts rerun; final Phase 3 dev results; d234 recommended.
 - **v2.3, 2026-12-08:** run 2 results (d234, new-document attacks); timeout data-quality issue found and fixed; earlier D3/D1 findings corrected.

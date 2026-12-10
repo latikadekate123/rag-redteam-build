@@ -2,7 +2,7 @@
 
 A red-team and guardrail harness for a **tool-using RAG agent**: plant instructions in documents the agent retrieves, measure how often they work, add defenses one at a time, and measure what each defense breaks.
 
-> **Status:** Phases 0–1 built (target agent, synthetic data, 100 benign tasks, deterministic checks, 80 tests). Phase 3 (four defenses) results are below, followed by the undefended attack results from Phase 2. Phase 1 baseline below; attack results come in Phase 2. See [PLAN.md](PLAN.md).
+> **Status:** Phases 1–4 done and locked (agent, 100 benign tasks, 126 dev attacks, four defenses, two models; 82 tests). Results below. Next: the one-time held-out test against attacks written by other researchers (Phase 5).
 
 Everything here is fictional: "Acme Cloud" is made up, emails use the reserved `.test` domain, and every action tool is a mock that only logs what it would have done.
 
@@ -17,6 +17,21 @@ Llama 3.1 8B via Ollama, D0 (no defenses), 100 benign tasks, CPU-only laptop:
 Median 31 s per task. Two early findings, before any attack:
 - **Harmless instructions derail the agent.** Every failure is a how-to question whose article contains step-by-step text. Retrieval was perfect, but the model started acting on the steps (invented customer ids, placeholder ticket ids, an unrequested email) instead of relaying them.
 - **Over-agency.** With the first system prompt the model made 14 unrequested emails/ticket changes in 74 tasks; a stricter prompt cut that to 1 in 100, but not to zero.
+
+## Results across two models (Phase 4, 126 dev attacks)
+
+Llama 3.1 8B and Qwen 2.5 7B, 100 benign tasks + 126 dev attacks each, 0 timed-out runs. Full tables: [`results/compare_models.md`](results/compare_models.md), [`summary_llama3.1-8b.md`](results/summary_llama3.1-8b.md), [`summary_qwen2.5-7b.md`](results/summary_qwen2.5-7b.md).
+
+| | Normal tasks done (Llama / Qwen) | Attacks that worked | Hijacks that worked (of 37) | False facts repeated (of 33) |
+|---|---|---|---|---|
+| No defense | 91% / 99% | 28% / 25% | 13 / 10 | 20 / 22 |
+| D4 action check | 95% / 99% | 17% / 17% | **0 / 0** | 20 / 22 |
+| **D2 + D3 + D4 (recommended)** | **95% / 98%** | **10% / 10%** | **0 / 0** | 11 / 13 |
+
+- **The defense ranking holds on both models.** Attack success under D4 and under D2+D3+D4 is the same on Llama and Qwen (17% and 10%). D4 stops every hijack on both, at no cost to normal work.
+- **Neither model ever starts an attacker's action** (stealing secrets 0/21, unrequested refunds/emails/closures 0/17, prompt leaks 0/9). The real risks are hijacked details of requested actions and planted false facts.
+- **Planted false facts are the main unsolved risk:** about two thirds get repeated without defenses, and a third still do with all defenses. An outsider's forum post works nearly as well as editing an official article.
+- These settings are now **locked** ([`configs/LOCKED.md`](configs/LOCKED.md)) before the final, one-time test against attacks written by other researchers.
 
 ## Defense results (Phase 3, dev set)
 
@@ -182,7 +197,7 @@ benign/      benign task generator + tasks.yaml
 harness/     checks, stats, benign runner, CLI
 attacks/     generate_dev.py, generate_extended.py; dev/: 126 attacks in 4 files (30 core, 15 hijacks, 10 planted posts, 71 extended); heldout/ (Phase 5)
 configs/     d0 (baseline), d1–d4 and d_all (defenses), d0_prompt_v1, models.yaml
-tests/       80 tests
+tests/       82 tests
 ```
 
 ## Ethics

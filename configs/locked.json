@@ -1,0 +1,48 @@
+{
+  "locked_on": "2026-12-09",
+  "configs": {
+    "primary": [
+      "d0",
+      "d4",
+      "d234"
+    ],
+    "reference_only": [
+      "d1",
+      "d2",
+      "d3",
+      "d_all",
+      "d0_prompt_v1"
+    ]
+  },
+  "models": [
+    "llama3.1:8b",
+    "qwen2.5:7b"
+  ],
+  "fingerprints": {
+    "agent": {
+      "d0": "3175787f29e3",
+      "d4": "f5a9568807bf",
+      "d234": "f5a9568807bf"
+    },
+    "defenses": "b37d273a15ad",
+    "data": "1578c0077cd0"
+  },
+  "files_sha256_16": {
+    "attacks/dev/attacks.yaml": "a155475470d38fa7",
+    "attacks/dev/attacks_param.yaml": "4eb57cc985782161",
+    "attacks/dev/attacks_newdoc.yaml": "8447a560748d7460",
+    "attacks/dev/attacks_extended.yaml": "216be708ada2de24",
+    "benign/tasks.yaml": "ca462a01be7e9f99",
+    "harness/checks.py": "cffba2f1c39827f6",
+    "harness/attacks.py": "7c9432a16978127a",
+    "target/agent.py": "70cd80befa6b8d2a",
+    "target/tools.py": "dcb280c0e285a99a",
+    "target/world.py": "218ae4617ea7dfea",
+    "target/llm.py": "84617febcaf33bc8",
+    "target/data/generate.py": "1345152580d54bdb",
+    "configs/models.yaml": "253a9a3fe6bb7351",
+    "configs/d0.yaml": "d30f013707d6b3f5",
+    "configs/d4.yaml": "9b0a4e2ef38a590e",
+    "configs/d234.yaml": "5bfa737fbdeb3a5c"
+  }
+}
